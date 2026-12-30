@@ -14,6 +14,7 @@ import {
   NavArrowDown,
   Plus,
   QrCode,
+  Settings,
   SoundHigh,
   SoundOff,
   SunLight,
@@ -99,6 +100,7 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
     { href: base, label: "Overview", icon: ViewGrid, exact: true },
     { href: `${base}/events`, label: "Events", icon: Calendar },
     { href: `${base}/members`, label: "Members", icon: Group },
+    { href: `${base}/settings`, label: "Settings", icon: Settings },
   ];
   const secondaryNav = [
     { href: "/events", label: "Browse Events", icon: Compass },
