@@ -3,15 +3,26 @@
 import * as React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Calendar, CheckCircle, QrCode, ScanQrCode, StatsReport } from "iconoir-react";
+import {
+  ArrowRight,
+  Calendar,
+  Camera,
+  CheckCircle,
+  Group,
+  NavArrowDown,
+  QrCode,
+  ScanQrCode,
+  StatsReport,
+} from "iconoir-react";
 import { EventCard } from "@/components/events/event-card";
 import { PublicHeader } from "@/components/layout/public-header";
 import { SiteFooter } from "@/components/layout/site-footer";
+import { ShineCard } from "@/components/marketing/shine-card";
 import { buttonClasses } from "@/components/ui/button";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listPublicEvents, type EventItem } from "@/lib/events-client";
-import { CARD_SPRING, HERO_SPRING, REDUCED_FADE, TAB_SPRING } from "@/lib/motion";
+import { CARD_SPRING, HERO_SPRING, REDUCED_FADE, STATE_SPRING, TAB_SPRING } from "@/lib/motion";
 
 type ShowcaseTab = "dashboard" | "ticket" | "scanner";
 
@@ -55,9 +66,62 @@ export interface LandingPageProps {
   initialEvents?: EventItem[];
 }
 
+const WORKFLOW_STEPS = [
+  {
+    step: "01",
+    title: "Publish & Share Link",
+    description:
+      "Set event capacity, venue, and schedule inside your organization workspace, then publish a clean public registration page.",
+    icon: Calendar,
+  },
+  {
+    step: "02",
+    title: "Guests Join & Receive QR Pass",
+    description:
+      "Attendees claim a spot in seconds and receive an encrypted QR pass with one-click print and .ics calendar export.",
+    icon: QrCode,
+  },
+  {
+    step: "03",
+    title: "Scan at the Door in Real Time",
+    description:
+      "Assigned check-in staff verify passes from any mobile camera with manual token fallback and instant live attendance updates.",
+    icon: Camera,
+  },
+] as const;
+
+const FAQ_ITEMS = [
+  {
+    question: "How many events and attendees can we run on the free tier?",
+    answer:
+      "You can create organization workspaces, publish multiple events, and enforce exact seat capacities at zero cost. Gather is engineered on serverless PostgreSQL to scale smoothly to 10,000+ registered attendees.",
+  },
+  {
+    question: "How are QR tickets secured and what if a camera struggles to scan?",
+    answer:
+      "Each pass carries an opaque high-entropy token—never raw IDs or PII—stored as a SHA-256 hash and AES-256-GCM ciphertext, and served with Cache-Control: no-store. In low light, door staff can type or paste the token manually in the scanner.",
+  },
+  {
+    question: "Do guests need to install an app to register and check in?",
+    answer:
+      "No app download is needed. Guests register from any mobile or desktop browser, access their QR pass right away, print it if preferred, or add the event to their calendar with an .ics file.",
+  },
+  {
+    question: "Can we limit door staff so they only scan a specific event?",
+    answer:
+      "Yes. Organization Owners and Admins assign Check-In Staff on a per-event basis. Staff can operate the door scanner for their assigned event without accessing organization billing, settings, or other events.",
+  },
+  {
+    question: "How do live attendance counts and CSV exports work?",
+    answer:
+      "The event dashboard subscribes to a real-time Server-Sent Events (SSE) stream so check-in counters update live across devices. You can export the attendee roster anytime as a formula-safe CSV file.",
+  },
+] as const;
+
 export function LandingPage({ initialEvents }: LandingPageProps) {
   const prefersReducedMotion = useReducedMotion();
   const [activeShowcase, setActiveShowcase] = React.useState<ShowcaseTab>("dashboard");
+  const [openFaqIndex, setOpenFaqIndex] = React.useState<number | null>(0);
   const [events, setEvents] = React.useState<EventItem[]>(initialEvents ?? []);
   const [loadingEvents, setLoadingEvents] = React.useState(initialEvents === undefined);
   const [eventsError, setEventsError] = React.useState(false);
@@ -273,6 +337,176 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
           </div>
         </section>
 
+        {/* Asymmetric Features Bento Grid */}
+        <section id="features" className="scroll-mt-28 py-8 pb-16" aria-label="Platform features">
+          <div className="mb-6 max-w-2xl">
+            <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+              Architecture &amp; Guarantees
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[28px]">
+              Engineered for high-stakes doors
+            </h2>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-12">
+            {/* Tall Vertical Orange Accent Card */}
+            <ShineCard
+              variant="orange"
+              className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-5 lg:row-span-2"
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-mono text-[11px] font-semibold tracking-[0.08em] text-white/85 uppercase">
+                    01 / CAPACITY &amp; GATE
+                  </span>
+                  <ScanQrCode
+                    className="h-5 w-5 text-white/90"
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                  />
+                </div>
+
+                <h3 className="text-xl leading-snug font-semibold tracking-[-0.03em] text-white sm:text-2xl">
+                  Zero-oversell capacity &amp; sub-second gate check-in
+                </h3>
+
+                <p className="text-sm leading-relaxed text-white/90">
+                  Atomic PostgreSQL transactions and row locks prevent overbooking during traffic
+                  spikes, while unique ticket check-in constraints block duplicate door entries.
+                </p>
+              </div>
+
+              <div className="mt-8 grid grid-cols-3 gap-2.5 border-t border-white/20 pt-5">
+                <div className="rounded-[14px] border border-white/15 bg-black/15 px-3 py-2.5">
+                  <p className="font-mono text-base font-semibold tracking-tight text-white tabular-nums sm:text-lg">
+                    &lt;150ms
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-medium text-white/80">scan verify</p>
+                </div>
+                <div className="rounded-[14px] border border-white/15 bg-black/15 px-3 py-2.5">
+                  <p className="font-mono text-base font-semibold tracking-tight text-white tabular-nums sm:text-lg">
+                    100%
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-medium text-white/80">atomic locks</p>
+                </div>
+                <div className="rounded-[14px] border border-white/15 bg-black/15 px-3 py-2.5">
+                  <p className="font-mono text-base font-semibold tracking-tight text-white tabular-nums sm:text-lg">
+                    0
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-medium text-white/80">double-entries</p>
+                </div>
+              </div>
+            </ShineCard>
+
+            {/* Top Wide Card */}
+            <ShineCard variant="elevated" className="p-6 sm:p-7 lg:col-span-7">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+                  02 / CRYPTOGRAPHY
+                </span>
+                <QrCode
+                  className="h-5 w-5 text-[var(--ink-secondary)]"
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+              </div>
+              <h3 className="mt-3 text-lg font-semibold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-xl">
+                Cryptographic QR Passes
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                Every ticket uses an opaque high-entropy token—SHA-256 hashed for lookup and
+                AES-256-GCM encrypted at rest—with{" "}
+                <span className="font-mono text-xs text-[var(--ink-primary)]">
+                  Cache-Control: no-store
+                </span>
+                , instant print layout, and one-click{" "}
+                <span className="font-mono text-xs text-[var(--ink-primary)]">.ics</span> export.
+              </p>
+            </ShineCard>
+
+            {/* Bottom 2-Column Split */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
+              <ShineCard variant="subtle" className="p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+                    03 / TENANCY &amp; RBAC
+                  </span>
+                  <Group
+                    className="h-5 w-5 text-[var(--ink-secondary)]"
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                  />
+                </div>
+                <h3 className="mt-3 text-lg font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
+                  Multi-Tenant RBAC
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  Server-verified isolation for Owners, Admins, Organizers, and per-event Check-In
+                  Staff assignments.
+                </p>
+              </ShineCard>
+
+              <ShineCard variant="indigo" className="p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-mono text-[11px] font-medium tracking-[0.08em] text-indigo-200/80 uppercase">
+                    04 / TELEMETRY &amp; EXPORT
+                  </span>
+                  <StatsReport
+                    className="h-5 w-5 text-indigo-200"
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                  />
+                </div>
+                <h3 className="mt-3 text-lg font-semibold tracking-[-0.02em] text-white">
+                  Live SSE &amp; CSV Export
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-indigo-100/85">
+                  Real-time SSE attendance streams across door devices paired with formula-safe CSV
+                  roster exports.
+                </p>
+              </ShineCard>
+            </div>
+          </div>
+        </section>
+
+        {/* How It Works (01 -> 02 -> 03) */}
+        <section id="workflow" className="scroll-mt-28 py-8 pb-16" aria-label="How it works">
+          <div className="mb-6 max-w-2xl">
+            <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+              Workflow
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[28px]">
+              Three steps from publish to open doors
+            </h2>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            {WORKFLOW_STEPS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <ShineCard key={item.step} variant="subtle" className="p-6">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-mono text-xs font-semibold tracking-[0.08em] text-[var(--ink-muted)]">
+                      {item.step}
+                    </span>
+                    <Icon
+                      className="h-5 w-5 text-[var(--ink-secondary)]"
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <h3 className="mt-4 text-base font-semibold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-lg">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                    {item.description}
+                  </p>
+                </ShineCard>
+              );
+            })}
+          </div>
+        </section>
+
         {/* Live Upcoming Public Events */}
         <section className="py-6 pb-16" aria-label="Upcoming events">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -352,6 +586,74 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
               ))}
             </div>
           )}
+        </section>
+
+        {/* Interactive FAQ Accordion */}
+        <section
+          id="faq"
+          className="scroll-mt-28 py-8 pb-16"
+          aria-label="Frequently asked questions"
+        >
+          <div className="mb-6 max-w-2xl">
+            <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+              FAQ
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[28px]">
+              Common questions
+            </h2>
+          </div>
+
+          <div className="divide-y divide-[var(--border-hairline)] rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-elevated)] shadow-[var(--shadow-card)]">
+            {FAQ_ITEMS.map((item, idx) => {
+              const isOpen = openFaqIndex === idx;
+              const panelId = `faq-panel-${idx}`;
+              const buttonId = `faq-button-${idx}`;
+              return (
+                <div key={item.question} className="px-5 sm:px-7">
+                  <button
+                    id={buttonId}
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                    className="flex w-full items-center justify-between gap-4 py-5 text-left"
+                  >
+                    <span className="text-sm font-semibold tracking-[-0.015em] text-[var(--ink-primary)] sm:text-base">
+                      {item.question}
+                    </span>
+                    <motion.span
+                      animate={{ rotate: isOpen ? 180 : 0 }}
+                      transition={prefersReducedMotion ? REDUCED_FADE : STATE_SPRING}
+                      className="shrink-0 text-[var(--ink-muted)]"
+                    >
+                      <NavArrowDown className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                    </motion.span>
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {isOpen ? (
+                      <motion.div
+                        id={panelId}
+                        role="region"
+                        aria-labelledby={buttonId}
+                        initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                        animate={
+                          prefersReducedMotion ? { opacity: 1 } : { opacity: 1, height: "auto" }
+                        }
+                        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                        transition={prefersReducedMotion ? REDUCED_FADE : STATE_SPRING}
+                        className="overflow-hidden"
+                      >
+                        <p className="pb-5 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                          {item.answer}
+                        </p>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
         </section>
 
         {/* Editorial Closing CTA Band */}
