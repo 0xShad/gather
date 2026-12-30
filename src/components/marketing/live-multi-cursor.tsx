@@ -40,6 +40,8 @@ export interface CollaboratorTarget {
   flightDurationMs?: number;
   /** Curved midpoint arc offset (px) for the flight path from rest to target. */
   flightArc?: { x: number; y: number };
+  /** Override whether this cursor renders its curved flight-path trace. */
+  showFlightTrace?: boolean;
   /** Resting offset (px) relative to the target word when idle. */
   restOffset: { x: number; y: number };
 }
@@ -137,19 +139,21 @@ function CollaboratorCursor({
 
   const x = useTransform(progress, (t) => {
     const inv = 1 - t;
-    return inv * inv * restX + 2 * inv * t * ctrlX + t * t * targetX - 2;
+    return inv * inv * restX + 2 * inv * t * ctrlX + t * t * targetX - 2.2;
   });
 
   const y = useTransform(progress, (t) => {
     const inv = 1 - t;
-    return inv * inv * restY + 2 * inv * t * ctrlY + t * t * targetY - 2;
+    return inv * inv * restY + 2 * inv * t * ctrlY + t * t * targetY - 1.8;
   });
 
   const traceOpacity = useTransform(progress, [0, 0.25, 0.85, 1], [0, 0.55, 0.45, 0.22]);
 
+  const shouldShowTrace = target.showFlightTrace ?? showFlightTrace;
+
   return (
     <>
-      {showFlightTrace && !prefersReducedMotion ? (
+      {shouldShowTrace && !prefersReducedMotion ? (
         <svg
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-20 hidden h-full w-full overflow-visible select-none sm:block"
@@ -169,12 +173,36 @@ function CollaboratorCursor({
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute top-0 left-0 z-30 hidden select-none sm:block"
-        style={prefersReducedMotion ? { x: restX - 2, y: restY - 2 } : { x, y }}
+        style={
+          prefersReducedMotion
+            ? { x: restX - 2.2, y: restY - 1.8, transformOrigin: "2.2px 1.8px" }
+            : { x, y, transformOrigin: "2.2px 1.8px" }
+        }
         initial={{ opacity: 0 }}
         animate={{ opacity: prefersReducedMotion ? 0.9 : 1, scale: isActive ? 1.04 : 0.96 }}
         transition={prefersReducedMotion ? REDUCED_FADE : { duration: 0.2 }}
       >
-        <div className="relative">
+        <motion.div
+          className="relative"
+          animate={
+            prefersReducedMotion || isActive
+              ? { x: 0, y: 0 }
+              : {
+                  x: [0, 7, -5, 4, 0],
+                  y: [0, -6, 4, -3, 0],
+                }
+          }
+          transition={
+            prefersReducedMotion || isActive
+              ? { duration: 0.25, ease: "easeOut" }
+              : {
+                  duration: 5.5,
+                  repeat: Infinity,
+                  repeatType: "loop",
+                  ease: "easeInOut",
+                }
+          }
+        >
           <CursorPointerSvg color={target.color} />
           <div className="ml-3.5 -mt-1 flex items-center gap-1.5">
             <span
@@ -196,7 +224,7 @@ function CollaboratorCursor({
               </motion.span>
             ) : null}
           </div>
-        </div>
+        </motion.div>
       </motion.div>
     </>
   );
