@@ -9,13 +9,14 @@ interface TimezoneDateProps {
   className?: string;
 }
 
-function formatLocal(iso: string, showTime: boolean): { text: string; utc: string } {
+function formatDate(iso: string, showTime: boolean, local: boolean): { text: string; utc: string } {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return { text: iso, utc: iso };
   }
 
-  const text = new Intl.DateTimeFormat(undefined, {
+  const text = new Intl.DateTimeFormat(local ? undefined : "en-US", {
+    ...(local ? {} : { timeZone: "UTC" }),
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -47,10 +48,21 @@ export function TimezoneDate({
   showUtcTooltip = true,
   className,
 }: TimezoneDateProps) {
-  const { text, utc } = React.useMemo(() => formatLocal(iso, showTime), [iso, showTime]);
+  // Deterministic UTC output on SSR / first render; switch to the visitor's locale after mount.
+  const [local, setLocal] = React.useState(false);
+  React.useEffect(() => setLocal(true), []);
+  const { text, utc } = React.useMemo(
+    () => formatDate(iso, showTime, local),
+    [iso, showTime, local]
+  );
 
   return (
-    <time dateTime={iso} title={showUtcTooltip ? `UTC: ${utc}` : undefined} className={className}>
+    <time
+      dateTime={iso}
+      title={showUtcTooltip ? `UTC: ${utc}` : undefined}
+      className={className}
+      suppressHydrationWarning
+    >
       {text}
     </time>
   );
