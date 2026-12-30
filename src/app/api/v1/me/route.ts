@@ -50,7 +50,7 @@ export async function PATCH(request: Request) {
     }
 
     const updated = await updateUserProfile(user.id, body);
-    return okResponse({ user: updated }, { request });
+    return okResponse({ user: updated }, { request, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       return errorResponse("UNAUTHORIZED", error.message, {

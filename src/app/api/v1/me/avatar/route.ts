@@ -33,7 +33,10 @@ export async function POST(request: Request) {
       size: file.size,
     });
 
-    return okResponse(result, { request });
+    return okResponse(result, {
+      request,
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       return errorResponse("UNAUTHORIZED", error.message, {
