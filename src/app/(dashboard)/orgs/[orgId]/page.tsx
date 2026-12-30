@@ -83,15 +83,15 @@ export default function OrgOverviewPage() {
           {!prefersReducedMotion ? (
             <motion.div
               aria-hidden="true"
-              initial={{ x: "-120%" }}
-              animate={{ x: "220%" }}
+              initial={{ x: "-100%" }}
+              animate={{ x: "100%" }}
               transition={{
                 repeat: Infinity,
-                repeatDelay: 4.5,
-                duration: 2.4,
-                ease: [0.22, 1, 0.36, 1],
+                repeatDelay: 2.5,
+                duration: 1.8,
+                ease: "easeInOut",
               }}
-              className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/10 to-transparent"
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_25%,rgba(255,255,255,0.06)_40%,rgba(255,255,255,0.18)_50%,rgba(255,255,255,0.06)_60%,transparent_75%)]"
             />
           ) : null}
           <div className="relative z-10 space-y-3">
