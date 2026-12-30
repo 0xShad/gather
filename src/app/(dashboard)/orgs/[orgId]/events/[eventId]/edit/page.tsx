@@ -116,6 +116,12 @@ export default function EditOrgEventPage() {
         {event ? (
           <div className="flex flex-wrap items-center gap-2">
             <Link
+              href={`/orgs/${orgId}/events/${event.id}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Dashboard
+            </Link>
+            <Link
               href={`/events/${event.id}`}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
@@ -127,7 +133,7 @@ export default function EditOrgEventPage() {
                 Publish Event
               </Button>
             ) : null}
-            {event.status !== "CANCELLED" && event.status !== "COMPLETED" ? (
+            {event.status !== "CANCELED" && event.status !== "COMPLETED" ? (
               <Button variant="danger" onClick={() => setCancelOpen(true)}>
                 Cancel Event
               </Button>
@@ -153,7 +159,7 @@ export default function EditOrgEventPage() {
               initial={event}
               submitLabel="Save Changes"
               onSubmit={handleUpdate}
-              disabled={event.status === "CANCELLED"}
+              disabled={event.status === "CANCELED"}
             />
           </CardContent>
         </Card>

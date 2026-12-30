@@ -26,6 +26,9 @@ export default function HomePage() {
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <span className="text-xl font-bold text-indigo-700">Gather</span>
         <nav aria-label="Main" className="flex items-center gap-2">
+          <Link href="/events" className={buttonClasses("ghost")}>
+            Browse events
+          </Link>
           <Link href="/login" className={buttonClasses("ghost")}>
             Sign in
           </Link>
@@ -47,8 +50,8 @@ export default function HomePage() {
             <Link href="/signup" className={buttonClasses("primary", "lg")}>
               Get started free
             </Link>
-            <Link href="/login" className={buttonClasses("outline", "lg")}>
-              Sign in
+            <Link href="/events" className={buttonClasses("outline", "lg")}>
+              Browse events
             </Link>
             <Link href="/orgs" className={buttonClasses("ghost", "lg")}>
               Go to dashboard
