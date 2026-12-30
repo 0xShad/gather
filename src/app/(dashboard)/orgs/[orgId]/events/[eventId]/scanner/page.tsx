@@ -7,6 +7,7 @@ import { ArrowLeft, Calendar, MapPin } from "iconoir-react";
 import { TimezoneDate } from "@/components/events/timezone-date";
 import { QrScanner } from "@/components/scanner/qr-scanner";
 import { Alert } from "@/components/ui/alert";
+import { buttonClasses } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getEvent, type EventItem } from "@/lib/events-client";
 
@@ -15,10 +16,12 @@ export default function EventScannerPage() {
   const [event, setEvent] = React.useState<EventItem | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
     const ctrl = new AbortController();
     setLoading(true);
+    setError(null);
     getEvent(eventId, ctrl.signal)
       .then((data) => {
         setEvent(data);
@@ -33,7 +36,7 @@ export default function EventScannerPage() {
         if (!ctrl.signal.aborted) setLoading(false);
       });
     return () => ctrl.abort();
-  }, [eventId]);
+  }, [eventId, attempt]);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 pb-10">
@@ -53,7 +56,24 @@ export default function EventScannerPage() {
           <Skeleton className="h-5 w-1/2" />
         </div>
       ) : error ? (
-        <Alert kind="error">{error}</Alert>
+        <div className="space-y-3">
+          <Alert kind="error">{error}</Alert>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className={buttonClasses("primary", "md", "rounded-full px-5")}
+            >
+              Retry
+            </button>
+            <Link
+              href={`/orgs/${orgId}/events/${eventId}`}
+              className={buttonClasses("outline", "md", "rounded-full px-5")}
+            >
+              Back to event
+            </Link>
+          </div>
+        </div>
       ) : event ? (
         <div className="space-y-1.5">
           <p className="text-[10px] font-semibold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
@@ -77,7 +97,7 @@ export default function EventScannerPage() {
         </div>
       ) : null}
 
-      <QrScanner eventId={eventId} />
+      {error ? null : <QrScanner eventId={eventId} />}
     </div>
   );
 }
