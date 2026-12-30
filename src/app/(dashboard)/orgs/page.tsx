@@ -4,19 +4,43 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building } from "iconoir-react";
-import { listOrganizations, type Organization } from "@/lib/api-client";
+import { LAST_ORG_ID_KEY, listOrganizations, type Organization, type Page } from "@/lib/api-client";
+import { peekCache } from "@/lib/client-cache";
 import { OrgShellSkeleton } from "@/components/layout/org-workspace-skeleton";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
+function readCachedOrgs(): Organization[] | null {
+  const cached = peekCache<Organization[] | Page<Organization>>("/api/v1/organizations");
+  if (!cached) return null;
+  return Array.isArray(cached.data) ? cached.data : cached.data.items;
+}
+
 export default function OrgsPage() {
   const router = useRouter();
-  const [orgs, setOrgs] = React.useState<Organization[] | null>(null);
+  const [orgs, setOrgs] = React.useState<Organization[] | null>(() => readCachedOrgs());
   const [error, setError] = React.useState<string | null>(null);
   const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
+    const cachedOrgs = readCachedOrgs();
+    let lastOrgId: string | null = null;
+    try {
+      lastOrgId = window.sessionStorage.getItem(LAST_ORG_ID_KEY);
+    } catch {
+      lastOrgId = null;
+    }
+
+    if (lastOrgId && (!cachedOrgs || cachedOrgs.some((o) => o.id === lastOrgId))) {
+      router.replace(`/orgs/${lastOrgId}`);
+      return;
+    }
+    if (cachedOrgs && cachedOrgs[0]) {
+      router.replace(`/orgs/${cachedOrgs[0].id}`);
+      return;
+    }
+
     const ctrl = new AbortController();
     listOrganizations(ctrl.signal)
       .then((list) => {

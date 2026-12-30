@@ -76,6 +76,19 @@ interface RequestOptions {
   cache?: RequestCache;
 }
 
+export const AUTH_USER_HINT_KEY = "gather:authUser";
+export const LAST_ORG_ID_KEY = "gather:lastOrgId";
+
+export function clearSessionHints(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(AUTH_USER_HINT_KEY);
+    window.sessionStorage.removeItem(LAST_ORG_ID_KEY);
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
 function buildPath(path: string, query?: RequestOptions["query"]): string {
   if (!query) return path;
   const params = new URLSearchParams();
@@ -126,6 +139,11 @@ async function executeRequest<T>(
     message?: string;
     code?: string;
   } | null;
+
+  if (res.status === 401) {
+    clearClientCache();
+    clearSessionHints();
+  }
 
   if (env && env.ok === true) return env.data as T;
   if (env && env.ok === false && env.error) {
@@ -191,15 +209,22 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 }
 
 // ---- Auth (Better Auth, /api/auth/*) ----
-export const signUpEmail = (input: { name: string; email: string; password: string }) =>
-  request<unknown>("/api/auth/sign-up/email", { method: "POST", body: input });
-export const signInEmail = (input: { email: string; password: string }) =>
-  request<unknown>("/api/auth/sign-in/email", { method: "POST", body: input });
+export const signUpEmail = async (input: { name: string; email: string; password: string }) => {
+  clearClientCache();
+  clearSessionHints();
+  return request<unknown>("/api/auth/sign-up/email", { method: "POST", body: input });
+};
+export const signInEmail = async (input: { email: string; password: string }) => {
+  clearClientCache();
+  clearSessionHints();
+  return request<unknown>("/api/auth/sign-in/email", { method: "POST", body: input });
+};
 export async function signOut() {
   try {
     return await request<unknown>("/api/auth/sign-out", { method: "POST", body: {} });
   } finally {
     clearClientCache();
+    clearSessionHints();
   }
 }
 export const getMe = (signal?: AbortSignal) =>

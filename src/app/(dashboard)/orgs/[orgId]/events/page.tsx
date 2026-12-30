@@ -13,7 +13,21 @@ import { SearchPillInput } from "@/components/ui/input";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
-import { listOrgEvents, publishEvent, type EventItem, type EventStatus } from "@/lib/events-client";
+import { listMembers, type Page } from "@/lib/api-client";
+import {
+  getEventAnalyticsSummary,
+  listEventAttendees,
+  listEventStaff,
+  listRecentCheckIns,
+} from "@/lib/attendance-client";
+import { peekCache, subscribeCache } from "@/lib/client-cache";
+import {
+  getEvent,
+  listOrgEvents,
+  publishEvent,
+  type EventItem,
+  type EventStatus,
+} from "@/lib/events-client";
 
 const STATUS_FILTERS: Array<{ label: string; value: EventStatus | "ALL" }> = [
   { label: "All", value: "ALL" },
@@ -23,14 +37,32 @@ const STATUS_FILTERS: Array<{ label: string; value: EventStatus | "ALL" }> = [
   { label: "Completed", value: "COMPLETED" },
 ];
 
+function buildOrgEventsKey(orgId: string, status: string, query: string): string {
+  const base = `/api/v1/organizations/${encodeURIComponent(orgId)}/events`;
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  if (query) params.set("search", query);
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
 export default function OrgEventsPage() {
   const { orgId } = useParams<{ orgId: string }>();
-  const [events, setEvents] = React.useState<EventItem[]>([]);
-  const [cursor, setCursor] = React.useState<string | null>(null);
   const [statusFilter, setStatusFilter] = React.useState<EventStatus | "ALL">("ALL");
   const [searchInput, setSearchInput] = React.useState("");
   const [query, setQuery] = React.useState("");
-  const [loading, setLoading] = React.useState(true);
+  const apiStatus = statusFilter === "ALL" ? "" : statusFilter;
+  const eventsKey = buildOrgEventsKey(orgId, apiStatus, query);
+
+  const [events, setEvents] = React.useState<EventItem[]>(
+    () => peekCache<Page<EventItem>>(eventsKey)?.data.items ?? []
+  );
+  const [cursor, setCursor] = React.useState<string | null>(
+    () => peekCache<Page<EventItem>>(eventsKey)?.data.nextCursor ?? null
+  );
+  const [loading, setLoading] = React.useState(
+    () => peekCache<Page<EventItem>>(eventsKey) === null
+  );
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
@@ -38,11 +70,36 @@ export default function OrgEventsPage() {
   const [publishingId, setPublishingId] = React.useState<string | null>(null);
   const [attempt, setAttempt] = React.useState(0);
 
-  const apiStatus = statusFilter === "ALL" ? "" : statusFilter;
+  const prefetchEventDashboard = React.useCallback(
+    (eventId: string) => {
+      void getEvent(eventId).catch(() => undefined);
+      void getEventAnalyticsSummary(eventId).catch(() => undefined);
+      void listEventAttendees(eventId, { limit: 25 }).catch(() => undefined);
+      void listRecentCheckIns(eventId, { limit: 10 }).catch(() => undefined);
+      void listEventStaff(eventId).catch(() => undefined);
+      void listMembers(orgId, { limit: 100 }).catch(() => undefined);
+    },
+    [orgId]
+  );
 
   React.useEffect(() => {
+    const cached = peekCache<Page<EventItem>>(eventsKey);
+    if (cached) {
+      setEvents(cached.data.items);
+      setCursor(cached.data.nextCursor);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
     const ctrl = new AbortController();
-    setLoading(true);
+    const unsub = subscribeCache<Page<EventItem>>(eventsKey, (page) => {
+      setEvents(page.items);
+      setCursor(page.nextCursor);
+      setError(null);
+      setLoading(false);
+    });
+
     listOrgEvents(orgId, { status: apiStatus, q: query || undefined }, ctrl.signal)
       .then((page) => {
         setEvents(page.items);
@@ -57,8 +114,11 @@ export default function OrgEventsPage() {
       .finally(() => {
         if (!ctrl.signal.aborted) setLoading(false);
       });
-    return () => ctrl.abort();
-  }, [orgId, apiStatus, query, attempt]);
+    return () => {
+      ctrl.abort();
+      unsub();
+    };
+  }, [orgId, apiStatus, query, eventsKey, attempt]);
 
   async function handleLoadMore() {
     if (!cursor) return;
@@ -195,6 +255,8 @@ export default function OrgEventsPage() {
                       <td className="px-4 py-3.5">
                         <Link
                           href={`/orgs/${orgId}/events/${ev.id}`}
+                          onMouseEnter={() => prefetchEventDashboard(ev.id)}
+                          onFocus={() => prefetchEventDashboard(ev.id)}
                           className="font-semibold text-[var(--ink-primary)] transition-colors hover:text-[var(--accent-ink)] hover:underline"
                         >
                           {ev.title}
@@ -229,12 +291,20 @@ export default function OrgEventsPage() {
                           ) : null}
                           <Link
                             href={`/orgs/${orgId}/events/${ev.id}`}
+                            onMouseEnter={() => prefetchEventDashboard(ev.id)}
+                            onFocus={() => prefetchEventDashboard(ev.id)}
                             className={buttonClasses("primary", "sm")}
                           >
                             Dashboard
                           </Link>
                           <Link
                             href={`/orgs/${orgId}/events/${ev.id}/edit`}
+                            onMouseEnter={() => {
+                              void getEvent(ev.id).catch(() => undefined);
+                            }}
+                            onFocus={() => {
+                              void getEvent(ev.id).catch(() => undefined);
+                            }}
                             className={buttonClasses("outline", "sm")}
                           >
                             Edit

@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, CalendarPlus, Flash, Group, UserPlus } from "iconoir-react";
-import { getOrganization, type Organization } from "@/lib/api-client";
+import { getOrganization, LAST_ORG_ID_KEY, type Organization, type Page } from "@/lib/api-client";
 import { getOrganizationAnalytics, type OrgAnalyticsSummary } from "@/lib/attendance-client";
+import { peekCache, subscribeCache } from "@/lib/client-cache";
 import { listOrgEvents, type EventItem } from "@/lib/events-client";
 import { CARD_SPRING, REDUCED_FADE } from "@/lib/motion";
 import { ActivityAreaChart } from "@/components/charts/activity-area-chart";
@@ -17,24 +18,76 @@ import { Alert } from "@/components/ui/alert";
 import { RoleBadge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 
+function readCachedOrg(orgId: string): Organization | null {
+  const direct = peekCache<Organization>(`/api/v1/organizations/${encodeURIComponent(orgId)}`);
+  if (direct) return direct.data;
+  const list = peekCache<Organization[] | Page<Organization>>("/api/v1/organizations");
+  if (!list) return null;
+  const items = Array.isArray(list.data) ? list.data : list.data.items;
+  return items.find((o) => o.id === orgId) ?? null;
+}
+
 export default function OrgOverviewPage() {
   const { orgId } = useParams<{ orgId: string }>();
   const prefersReducedMotion = useReducedMotion();
-  const [org, setOrg] = React.useState<Organization | null>(null);
-  const [analytics, setAnalytics] = React.useState<OrgAnalyticsSummary | null>(null);
-  const [analyticsLoading, setAnalyticsLoading] = React.useState(true);
-  const [events, setEvents] = React.useState<EventItem[]>([]);
-  const [eventsLoading, setEventsLoading] = React.useState(true);
+
+  const orgKey = `/api/v1/organizations/${encodeURIComponent(orgId)}`;
+  const analyticsKey = `/api/v1/organizations/${encodeURIComponent(orgId)}/analytics`;
+  const eventsKey = `/api/v1/organizations/${encodeURIComponent(orgId)}/events?limit=100`;
+
+  const [org, setOrg] = React.useState<Organization | null>(() => readCachedOrg(orgId));
+  const [analytics, setAnalytics] = React.useState<OrgAnalyticsSummary | null>(
+    () => peekCache<OrgAnalyticsSummary>(analyticsKey)?.data ?? null
+  );
+  const [analyticsLoading, setAnalyticsLoading] = React.useState(
+    () => peekCache<OrgAnalyticsSummary>(analyticsKey) === null
+  );
+  const [events, setEvents] = React.useState<EventItem[]>(
+    () => peekCache<Page<EventItem>>(eventsKey)?.data.items ?? []
+  );
+  const [eventsLoading, setEventsLoading] = React.useState(
+    () => peekCache<Page<EventItem>>(eventsKey) === null
+  );
   const [error, setError] = React.useState<string | null>(null);
   const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
+    try {
+      window.sessionStorage.setItem(LAST_ORG_ID_KEY, orgId);
+    } catch {
+      // Ignore storage access errors.
+    }
+
+    const cachedOrg = readCachedOrg(orgId);
+    const cachedAnalytics = peekCache<OrgAnalyticsSummary>(analyticsKey);
+    const cachedEvents = peekCache<Page<EventItem>>(eventsKey);
+
+    setOrg(cachedOrg);
+    setAnalytics(cachedAnalytics?.data ?? null);
+    setAnalyticsLoading(cachedAnalytics === null);
+    setEvents(cachedEvents?.data.items ?? []);
+    setEventsLoading(cachedEvents === null);
+
     const ctrl = new AbortController();
-    setAnalyticsLoading(true);
-    setEventsLoading(true);
+
+    const unsubOrg = subscribeCache<Organization>(orgKey, (data) => {
+      setOrg(data);
+      setError(null);
+    });
+    const unsubAnalytics = subscribeCache<OrgAnalyticsSummary>(analyticsKey, (data) => {
+      setAnalytics(data);
+      setAnalyticsLoading(false);
+    });
+    const unsubEvents = subscribeCache<Page<EventItem>>(eventsKey, (page) => {
+      setEvents(page.items);
+      setEventsLoading(false);
+    });
 
     getOrganization(orgId, ctrl.signal)
-      .then(setOrg)
+      .then((data) => {
+        setOrg(data);
+        setError(null);
+      })
       .catch((e: unknown) => !ctrl.signal.aborted && setError((e as Error).message));
 
     getOrganizationAnalytics(orgId, ctrl.signal)
@@ -56,8 +109,13 @@ export default function OrgOverviewPage() {
         if (!ctrl.signal.aborted) setEventsLoading(false);
       });
 
-    return () => ctrl.abort();
-  }, [orgId, attempt]);
+    return () => {
+      ctrl.abort();
+      unsubOrg();
+      unsubAnalytics();
+      unsubEvents();
+    };
+  }, [orgId, orgKey, analyticsKey, eventsKey, attempt]);
 
   if (error) {
     return (

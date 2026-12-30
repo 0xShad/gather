@@ -12,6 +12,7 @@ export interface CacheTtl {
 export interface ClientCacheStore {
   entries: Map<string, CacheEntry>;
   inFlight: Map<string, Promise<unknown>>;
+  listeners: Map<string, Set<(data: unknown) => void>>;
 }
 
 export interface CachedFetchOptions {
@@ -36,6 +37,10 @@ const CACHE_TTL_RULES: ReadonlyArray<{ pattern: RegExp; ttl: CacheTtl }> = [
     ttl: { freshMs: 30_000, staleMs: 120_000 },
   },
   {
+    pattern: /^\/api\/v1\/organizations\/[^/]+\/analytics$/,
+    ttl: { freshMs: 15_000, staleMs: 60_000 },
+  },
+  {
     pattern: /^\/api\/v1\/organizations\/[^/]+\/(?:events|members)$/,
     ttl: { freshMs: 20_000, staleMs: 120_000 },
   },
@@ -55,6 +60,7 @@ export function createClientCacheStore(): ClientCacheStore {
   return {
     entries: new Map(),
     inFlight: new Map(),
+    listeners: new Map(),
   };
 }
 
@@ -128,6 +134,58 @@ export function clearClientCache(store: ClientCacheStore = defaultStore): void {
   store.inFlight.clear();
 }
 
+export function peekCache<T>(
+  key: string,
+  store: ClientCacheStore = defaultStore,
+  now: () => number = Date.now
+): { data: T; isStale: boolean } | null {
+  const usingExplicitStore = store !== defaultStore;
+  if (!usingExplicitStore && !isClientCacheEnabled()) {
+    return null;
+  }
+  if (!getCacheTtlForPath(key)) {
+    return null;
+  }
+
+  const entry = store.entries.get(key) as CacheEntry<T> | undefined;
+  if (!entry) {
+    return null;
+  }
+
+  const ts = now();
+  if (ts >= entry.staleUntil) {
+    return null;
+  }
+
+  return {
+    data: entry.data,
+    isStale: ts >= entry.expiresAt,
+  };
+}
+
+export function subscribeCache<T>(
+  key: string,
+  cb: (data: T) => void,
+  store: ClientCacheStore = defaultStore
+): () => void {
+  let subs = store.listeners.get(key);
+  if (!subs) {
+    subs = new Set();
+    store.listeners.set(key, subs);
+  }
+  const listener = cb as (data: unknown) => void;
+  subs.add(listener);
+
+  return () => {
+    const current = store.listeners.get(key);
+    if (!current) return;
+    current.delete(listener);
+    if (current.size === 0) {
+      store.listeners.delete(key);
+    }
+  };
+}
+
 function createAbortError(): Error {
   const err = new Error("Aborted");
   err.name = "AbortError";
@@ -181,6 +239,16 @@ function startRevalidation<T>(
         expiresAt: ts + ttl.freshMs,
         staleUntil: ts + ttl.staleMs,
       });
+      const subs = store.listeners.get(key);
+      if (subs) {
+        for (const cb of subs) {
+          try {
+            cb(data);
+          } catch {
+            // Isolate subscriber errors from cache population.
+          }
+        }
+      }
       return data;
     })
     .finally(() => {
