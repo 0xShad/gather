@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building } from "iconoir-react";
 import { listOrganizations, type Organization } from "@/lib/api-client";
+import { OrgShellSkeleton } from "@/components/layout/org-workspace-skeleton";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Skeleton } from "@/components/ui/skeleton";
 
 export default function OrgsPage() {
   const router = useRouter();
@@ -29,6 +29,10 @@ export default function OrgsPage() {
       });
     return () => ctrl.abort();
   }, [router, attempt]);
+
+  if (!error && orgs === null) {
+    return <OrgShellSkeleton />;
+  }
 
   return (
     <main className="mx-auto max-w-xl px-4 py-16">
@@ -60,11 +64,6 @@ export default function OrgsPage() {
           >
             Retry
           </Button>
-        </div>
-      ) : orgs === null ? (
-        <div aria-busy="true" aria-label="Loading organizations" className="space-y-3">
-          <Skeleton className="h-8 w-1/2" />
-          <Skeleton className="h-24 w-full" />
         </div>
       ) : (
         <EmptyState
