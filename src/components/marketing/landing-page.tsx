@@ -18,9 +18,9 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { Cloudscape } from "@/components/marketing/cloudscape";
 import {
   CollaborativeHeadline,
-  CtaCursor,
   type CollaboratorTarget,
 } from "@/components/marketing/live-multi-cursor";
+import { PromoBanner } from "@/components/marketing/promo-banner";
 import { ScrollTextReveal } from "@/components/marketing/scroll-text-reveal";
 import { ShineCard } from "@/components/marketing/shine-card";
 import { useTheme } from "@/components/theme/theme-provider";
@@ -79,47 +79,34 @@ const HERO_COLLABORATORS: readonly CollaboratorTarget[] = [
     color: "#ea580c",
     word: "event",
     annotationStyle: "selection-box",
-    comment: "Live",
-    tiltDeg: -2.2,
-    delayMs: 550,
+    tiltDeg: -2.4,
     holdMs: 2600,
-    flightDurationMs: 740,
-    flightArc: { x: 28, y: -32 },
-    restOffset: { x: -120, y: -56 },
+    flightDurationMs: 900,
+    flightArc: { x: 26, y: -32 },
+    showFlightTrace: false,
+    restOffset: { x: -240, y: -115 },
   },
   {
     id: "dex",
     label: "Dex",
     color: "#4f46e5",
-    word: "invite",
-    annotationStyle: "underline",
-    delayMs: 1900,
-    holdMs: 2600,
-    flightDurationMs: 680,
-    flightArc: { x: -32, y: -26 },
-    restOffset: { x: 110, y: -58 },
-  },
-  {
-    id: "dog",
-    label: "Dog",
-    color: "#059669",
     word: "scan",
-    annotationStyle: "ring",
-    comment: "<150ms",
-    delayMs: 3400,
+    annotationStyle: "highlight",
+    tiltDeg: 1.6,
     holdMs: 2600,
-    flightDurationMs: 760,
-    flightArc: { x: 22, y: 26 },
-    restOffset: { x: -60, y: 52 },
+    flightDurationMs: 920,
+    flightArc: { x: -26, y: 28 },
+    restOffset: { x: 205, y: 96 },
   },
 ] as const;
 
 const HERO_CURSOR_MOTION = {
-  staggerMs: 1350,
-  flightDurationMs: 720,
+  staggerMs: 1400,
+  flightDurationMs: 900,
   holdMs: 2600,
   loop: true,
-  loopDelayMs: 1400,
+  loopDelayMs: 2000,
+  showFlightTrace: true,
 } as const;
 
 const FAQ_ITEMS = [
@@ -186,6 +173,7 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+      <PromoBanner />
       <PublicHeader showScrollProgress />
 
       <main className="w-full flex-1">
@@ -195,8 +183,8 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
           className="relative -mt-20 flex min-h-[82svh] flex-col justify-center overflow-hidden pt-28 pb-16 sm:pt-32 sm:pb-20"
         >
           <Cloudscape
-            colorBottom={theme === "dark" ? "#312e81" : "#93c5fd"}
-            colorMid={theme === "dark" ? "#18192c" : "#dbeafe"}
+            colorBottom={theme === "dark" ? "#1e1b4b" : "#dbeafe"}
+            colorMid={theme === "dark" ? "#141824" : "#eff6ff"}
             colorTop={theme === "dark" ? "#0b0c0e" : "#fafafa"}
             speed={0.45}
             className="pointer-events-none absolute inset-0"
@@ -205,7 +193,7 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
           {/* Contrast scrim for >= 12:1 legibility in both light and dark modes */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(250,250,250,0.62)_0%,rgba(250,250,250,0.28)_55%,transparent_100%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(11,12,14,0.62)_0%,rgba(11,12,14,0.28)_55%,transparent_100%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(250,250,250,0.74)_0%,rgba(250,250,250,0.42)_55%,transparent_100%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(11,12,14,0.72)_0%,rgba(11,12,14,0.38)_55%,transparent_100%)]"
           />
 
           {/* Smooth bottom edge fade into --surface-canvas */}
@@ -233,20 +221,17 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <div className="relative inline-flex">
-                <Link
-                  href="/signup"
-                  className={buttonClasses(
-                    "primary",
-                    "lg",
-                    "h-12 rounded-full px-7 text-sm sm:h-13 sm:text-base"
-                  )}
-                >
-                  <span>Get started free</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-                </Link>
-                <CtaCursor />
-              </div>
+              <Link
+                href="/signup"
+                className={buttonClasses(
+                  "primary",
+                  "lg",
+                  "h-12 rounded-full px-7 text-sm sm:h-13 sm:text-base"
+                )}
+              >
+                <span>Get started free</span>
+                <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              </Link>
               <Link
                 href="/events"
                 className={buttonClasses(
