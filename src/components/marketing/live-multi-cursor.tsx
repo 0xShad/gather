@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 
 export type AnnotationStyle =
   "selection-box" | "underline" | "ring" | "highlight" | "strike" | "comment";
@@ -93,10 +93,123 @@ function normalizeWord(word: string): string {
   return word.replace(/[.,!?;:]+$/g, "").toLowerCase();
 }
 
+interface CollaboratorCursorProps {
+  target: CollaboratorTarget;
+  rect: WordRect;
+  isActive: boolean;
+  defaultFlightDurationMs: number;
+  showFlightTrace: boolean;
+  prefersReducedMotion: boolean | null;
+}
+
+function CollaboratorCursor({
+  target,
+  rect,
+  isActive,
+  defaultFlightDurationMs,
+  showFlightTrace,
+  prefersReducedMotion,
+}: CollaboratorCursorProps) {
+  const progress = useMotionValue(0);
+
+  const targetX = rect.x + rect.width - 2;
+  const targetY = rect.y + rect.height - 4;
+  const restX = rect.x + rect.width * 0.5 + target.restOffset.x;
+  const restY = rect.y + rect.height * 0.5 + target.restOffset.y;
+
+  const arc = target.flightArc ?? { x: 24, y: -26 };
+  const ctrlX = (restX + targetX) / 2 + arc.x * 2;
+  const ctrlY = (restY + targetY) / 2 + arc.y * 2;
+  const flightDurationSec = (target.flightDurationMs ?? defaultFlightDurationMs) / 1000;
+
+  React.useEffect(() => {
+    if (prefersReducedMotion) {
+      progress.set(0);
+      return;
+    }
+
+    const controls = animate(progress, isActive ? 1 : 0, {
+      duration: flightDurationSec,
+      ease: [0.22, 1, 0.36, 1],
+    });
+    return () => controls.stop();
+  }, [isActive, flightDurationSec, prefersReducedMotion, progress]);
+
+  const x = useTransform(progress, (t) => {
+    const inv = 1 - t;
+    return inv * inv * restX + 2 * inv * t * ctrlX + t * t * targetX - 2;
+  });
+
+  const y = useTransform(progress, (t) => {
+    const inv = 1 - t;
+    return inv * inv * restY + 2 * inv * t * ctrlY + t * t * targetY - 2;
+  });
+
+  const traceOpacity = useTransform(progress, [0, 0.25, 0.85, 1], [0, 0.55, 0.45, 0.22]);
+
+  return (
+    <>
+      {showFlightTrace && !prefersReducedMotion ? (
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-20 hidden h-full w-full overflow-visible select-none sm:block"
+        >
+          <motion.path
+            d={`M ${restX} ${restY} Q ${ctrlX} ${ctrlY} ${targetX} ${targetY}`}
+            fill="none"
+            stroke={target.color}
+            strokeWidth="1.5"
+            strokeDasharray="4 4"
+            strokeLinecap="round"
+            style={{ pathLength: progress, opacity: traceOpacity }}
+          />
+        </svg>
+      ) : null}
+
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 z-30 hidden select-none sm:block"
+        style={prefersReducedMotion ? { x: restX - 2, y: restY - 2 } : { x, y }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: prefersReducedMotion ? 0.9 : 1, scale: isActive ? 1.04 : 0.96 }}
+        transition={prefersReducedMotion ? REDUCED_FADE : { duration: 0.2 }}
+      >
+        <div className="relative">
+          <CursorPointerSvg color={target.color} />
+          <div className="ml-3.5 -mt-1 flex items-center gap-1.5">
+            <span
+              style={{ backgroundColor: target.color }}
+              className="inline-block rounded-full px-2.5 py-0.5 text-[11px] leading-tight font-semibold tracking-[-0.01em] text-white shadow-[0_4px_12px_rgba(0,0,0,0.16)]"
+            >
+              {target.label}
+            </span>
+            {target.comment && isActive ? (
+              <motion.span
+                initial={{ opacity: 0, scale: 0.85, x: -4 }}
+                animate={{ opacity: 1, scale: 1, x: 0 }}
+                exit={{ opacity: 0, scale: 0.85 }}
+                transition={ELASTIC_POP_SPRING}
+                style={{ borderColor: target.color }}
+                className="inline-block rounded-full border bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] leading-tight font-medium text-[var(--ink-primary)] shadow-sm"
+              >
+                {target.comment}
+              </motion.span>
+            ) : null}
+          </div>
+        </div>
+      </motion.div>
+    </>
+  );
+}
+
 export interface CollaborativeHeadlineProps {
   text: string;
   targets: readonly CollaboratorTarget[];
   motionConfig?: CursorMotionConfig;
+  /** "load" runs automatically on mount; "hover" activates only while `isTriggered` (or hovered) is true. */
+  triggerMode?: "load" | "hover";
+  /** External trigger state (e.g. from hovering headline, subheadline, or CTA buttons). */
+  isTriggered?: boolean;
   className?: string;
 }
 
@@ -104,6 +217,8 @@ export function CollaborativeHeadline({
   text,
   targets,
   motionConfig,
+  triggerMode = "load",
+  isTriggered,
   className,
 }: CollaborativeHeadlineProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -111,7 +226,10 @@ export function CollaborativeHeadline({
   const wordRefs = React.useRef<Record<string, HTMLSpanElement | null>>({});
   const [rects, setRects] = React.useState<Record<string, WordRect>>({});
   const [activeIds, setActiveIds] = React.useState<Record<string, boolean>>({});
+  const [selfHovered, setSelfHovered] = React.useState(false);
   const [replayNonce, setReplayNonce] = React.useState(0);
+
+  const isTriggerActive = triggerMode === "load" ? true : Boolean(isTriggered ?? selfHovered);
 
   const staggerMs = motionConfig?.staggerMs ?? 1500;
   const defaultFlightDurationMs = motionConfig?.flightDurationMs ?? 780;
@@ -161,16 +279,24 @@ export function CollaborativeHeadline({
   React.useEffect(() => {
     measureRects();
     const container = containerRef.current;
-    if (!container || typeof ResizeObserver === "undefined") return;
+    const observer =
+      container && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => measureRects())
+        : null;
+    if (container && observer) {
+      observer.observe(container);
+    }
 
-    const observer = new ResizeObserver(() => measureRects());
-    observer.observe(container);
-    return () => observer.disconnect();
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      void document.fonts.ready.then(() => measureRects());
+    }
+
+    return () => observer?.disconnect();
   }, [measureRects]);
 
   // Staggered, customizable, looping collaborator timeline
   React.useEffect(() => {
-    if (prefersReducedMotion) {
+    if (prefersReducedMotion || !isTriggerActive) {
       setActiveIds({});
       return;
     }
@@ -180,7 +306,7 @@ export function CollaborativeHeadline({
 
     let maxEndMs = 0;
     const schedule = targets.map((target, index) => {
-      const delayMs = target.delayMs ?? 550 + index * staggerMs;
+      const delayMs = target.delayMs ?? (triggerMode === "hover" ? 60 : 550) + index * staggerMs;
       const holdMs = target.holdMs ?? defaultHoldMs;
       const flightMs = target.flightDurationMs ?? defaultFlightDurationMs;
       const endMs = delayMs + flightMs + holdMs;
@@ -218,6 +344,8 @@ export function CollaborativeHeadline({
     };
   }, [
     prefersReducedMotion,
+    isTriggerActive,
+    triggerMode,
     targets,
     staggerMs,
     defaultFlightDurationMs,
@@ -230,6 +358,12 @@ export function CollaborativeHeadline({
   return (
     <div
       ref={containerRef}
+      onMouseEnter={() => {
+        if (triggerMode === "hover") setSelfHovered(true);
+      }}
+      onMouseLeave={() => {
+        if (triggerMode === "hover") setSelfHovered(false);
+      }}
       onClick={() => {
         if (!prefersReducedMotion) {
           setActiveIds({});
@@ -296,130 +430,22 @@ export function CollaborativeHeadline({
         })}
       </h1>
 
-      {/* Curved Flight-Path Traces */}
-      {showFlightTrace && !prefersReducedMotion ? (
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-20 hidden h-full w-full overflow-visible select-none sm:block"
-        >
-          {targets.map((target) => {
-            const rect = rects[target.id];
-            if (!rect) return null;
+      {targets.map((target) => {
+        const rect = rects[target.id];
+        if (!rect) return null;
 
-            const isActive = Boolean(activeIds[target.id]);
-            const targetX = rect.x + rect.width - 4;
-            const targetY = rect.y + rect.height - 6;
-            const restX = rect.x + rect.width * 0.5 + target.restOffset.x;
-            const restY = rect.y + rect.height * 0.5 + target.restOffset.y;
-
-            const arc = target.flightArc ?? { x: 24, y: -26 };
-            const ctrlX = (restX + targetX) / 2 + arc.x * 2;
-            const ctrlY = (restY + targetY) / 2 + arc.y * 2;
-            const flightDurationSec = (target.flightDurationMs ?? defaultFlightDurationMs) / 1000;
-
-            return (
-              <motion.path
-                key={`trace-${target.id}`}
-                d={`M ${restX} ${restY} Q ${ctrlX} ${ctrlY} ${targetX} ${targetY}`}
-                fill="none"
-                stroke={target.color}
-                strokeWidth="1.5"
-                strokeDasharray="4 4"
-                strokeLinecap="round"
-                initial={{ pathLength: 0, opacity: 0 }}
-                animate={{
-                  pathLength: isActive ? 1 : 0,
-                  opacity: isActive ? [0, 0.55, 0.22] : 0,
-                }}
-                transition={{
-                  duration: flightDurationSec,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-              />
-            );
-          })}
-        </svg>
-      ) : null}
-
-      {/* Flying Collaborator Cursors */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-30 hidden select-none sm:block"
-      >
-        {targets.map((target) => {
-          const rect = rects[target.id];
-          if (!rect) return null;
-
-          const isActive = Boolean(activeIds[target.id]);
-          const targetX = rect.x + rect.width - 4;
-          const targetY = rect.y + rect.height - 6;
-          const restX = rect.x + rect.width * 0.5 + target.restOffset.x;
-          const restY = rect.y + rect.height * 0.5 + target.restOffset.y;
-
-          const arc = target.flightArc ?? { x: 24, y: -26 };
-          const midX = (restX + targetX) / 2 + arc.x;
-          const midY = (restY + targetY) / 2 + arc.y;
-          const flightDurationSec = (target.flightDurationMs ?? defaultFlightDurationMs) / 1000;
-
-          return (
-            <motion.div
-              key={target.id}
-              className="absolute top-0 left-0"
-              initial={{ x: restX, y: restY, opacity: 0 }}
-              animate={
-                prefersReducedMotion
-                  ? { x: restX, y: restY, opacity: 0.9 }
-                  : isActive
-                    ? {
-                        x: [restX, midX, targetX],
-                        y: [restY, midY, targetY],
-                        opacity: 1,
-                        scale: [0.96, 1.03, 1.04],
-                      }
-                    : {
-                        x: [targetX, midX, restX],
-                        y: [targetY, midY, restY],
-                        opacity: 1,
-                        scale: 0.96,
-                      }
-              }
-              transition={
-                prefersReducedMotion
-                  ? REDUCED_FADE
-                  : {
-                      duration: flightDurationSec,
-                      times: [0, 0.48, 1],
-                      ease: [0.22, 1, 0.36, 1],
-                    }
-              }
-            >
-              <div className="relative">
-                <CursorPointerSvg color={target.color} />
-                <div className="ml-3.5 -mt-1 flex items-center gap-1.5">
-                  <span
-                    style={{ backgroundColor: target.color }}
-                    className="inline-block rounded-full px-2.5 py-0.5 text-[11px] leading-tight font-semibold tracking-[-0.01em] text-white shadow-[0_4px_12px_rgba(0,0,0,0.16)]"
-                  >
-                    {target.label}
-                  </span>
-                  {target.comment && isActive ? (
-                    <motion.span
-                      initial={{ opacity: 0, scale: 0.85, x: -4 }}
-                      animate={{ opacity: 1, scale: 1, x: 0 }}
-                      exit={{ opacity: 0, scale: 0.85 }}
-                      transition={ELASTIC_POP_SPRING}
-                      style={{ borderColor: target.color }}
-                      className="inline-block rounded-full border bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] leading-tight font-medium text-[var(--ink-primary)] shadow-sm"
-                    >
-                      {target.comment}
-                    </motion.span>
-                  ) : null}
-                </div>
-              </div>
-            </motion.div>
-          );
-        })}
-      </div>
+        return (
+          <CollaboratorCursor
+            key={target.id}
+            target={target}
+            rect={rect}
+            isActive={Boolean(activeIds[target.id])}
+            defaultFlightDurationMs={defaultFlightDurationMs}
+            showFlightTrace={showFlightTrace}
+            prefersReducedMotion={prefersReducedMotion}
+          />
+        );
+      })}
     </div>
   );
 }
