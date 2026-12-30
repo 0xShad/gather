@@ -6,7 +6,6 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   Calendar,
-  Camera,
   Group,
   NavArrowDown,
   QrCode,
@@ -17,6 +16,8 @@ import { EventCard } from "@/components/events/event-card";
 import { PublicHeader } from "@/components/layout/public-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { Cloudscape } from "@/components/marketing/cloudscape";
+import { LiveMultiCursor } from "@/components/marketing/live-multi-cursor";
+import { ScrollTextReveal } from "@/components/marketing/scroll-text-reveal";
 import { ShineCard } from "@/components/marketing/shine-card";
 import { useTheme } from "@/components/theme/theme-provider";
 import { buttonClasses } from "@/components/ui/button";
@@ -67,29 +68,7 @@ export interface LandingPageProps {
   initialEvents?: EventItem[];
 }
 
-const WORKFLOW_STEPS = [
-  {
-    step: "01",
-    title: "Publish & Share Link",
-    description:
-      "Set event capacity, venue, and schedule inside your organization workspace, then publish a clean public registration page.",
-    icon: Calendar,
-  },
-  {
-    step: "02",
-    title: "Guests Join & Receive QR Pass",
-    description:
-      "Attendees claim a spot in seconds and receive an encrypted QR pass with one-click print and .ics calendar export.",
-    icon: QrCode,
-  },
-  {
-    step: "03",
-    title: "Scan at the Door in Real Time",
-    description:
-      "Assigned check-in staff verify passes from any mobile camera with manual token fallback and instant live attendance updates.",
-    icon: Camera,
-  },
-] as const;
+const HERO_HEADLINE_WORDS = "Run every event from invite to door scan.".split(" ");
 
 const FAQ_ITEMS = [
   {
@@ -183,18 +162,42 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
             className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-b from-transparent to-[var(--surface-canvas)]"
           />
 
+          <div className="pointer-events-none absolute inset-0 z-10">
+            <LiveMultiCursor />
+          </div>
+
           <motion.div
-            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
             transition={prefersReducedMotion ? REDUCED_FADE : HERO_SPRING}
-            className="relative z-10 mx-auto max-w-4xl px-4 text-center sm:px-6"
+            className="relative z-20 mx-auto max-w-4xl px-4 text-center sm:px-6"
           >
-            <p className="font-mono text-[11px] font-medium tracking-[0.1em] text-[var(--ink-muted)] uppercase">
-              Event Operations &middot; QR Ticketing &middot; Live Check-In
-            </p>
-
-            <h1 className="mt-5 text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.25rem]">
-              Run every event from invite to door scan.
+            <h1 className="text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.25rem]">
+              {HERO_HEADLINE_WORDS.map((word, index) => (
+                <span
+                  key={`${word}-${index}`}
+                  className="mr-[0.22em] inline-block overflow-hidden pb-[0.06em] align-bottom last:mr-0"
+                >
+                  <motion.span
+                    className="inline-block"
+                    initial={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, y: 22, filter: "blur(6px)" }
+                    }
+                    animate={
+                      prefersReducedMotion
+                        ? { opacity: 1 }
+                        : { opacity: 1, y: 0, filter: "blur(0px)" }
+                    }
+                    transition={
+                      prefersReducedMotion ? REDUCED_FADE : { ...HERO_SPRING, delay: index * 0.045 }
+                    }
+                  >
+                    {word}
+                  </motion.span>
+                </span>
+              ))}
             </h1>
 
             <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed font-medium text-[var(--ink-secondary)] sm:text-lg">
@@ -225,10 +228,6 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
                 Browse live events
               </Link>
             </div>
-
-            <p className="mt-7 font-mono text-xs text-[var(--ink-muted)] tabular-nums">
-              &lt;150ms gate scan &middot; Zero oversells &middot; Instant guest QR passes
-            </p>
           </motion.div>
         </section>
 
@@ -441,42 +440,13 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
             </div>
           </section>
 
-          {/* How It Works (01 -> 02 -> 03) */}
-          <section id="workflow" className="scroll-mt-28 py-8 pb-16" aria-label="How it works">
-            <div className="mb-6 max-w-2xl">
-              <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--ink-muted)] uppercase">
-                Workflow
-              </p>
-              <h2 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[28px]">
-                Three steps from publish to open doors
-              </h2>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-3">
-              {WORKFLOW_STEPS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <ShineCard key={item.step} variant="subtle" className="p-6">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-mono text-xs font-semibold tracking-[0.08em] text-[var(--ink-muted)]">
-                        {item.step}
-                      </span>
-                      <Icon
-                        className="h-5 w-5 text-[var(--ink-secondary)]"
-                        strokeWidth={1.8}
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <h3 className="mt-4 text-base font-semibold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-lg">
-                      {item.title}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                      {item.description}
-                    </p>
-                  </ShineCard>
-                );
-              })}
-            </div>
+          {/* Editorial Scroll-Linked Workflow Statement */}
+          <section id="workflow" className="scroll-mt-28 py-4 pb-12" aria-label="How it works">
+            <ScrollTextReveal
+              eyebrow="Workflow"
+              text="Great rooms start before the doors open. Publish in seconds, lock every seat atomically, issue cryptographic QR passes, and scan the line in under 150ms."
+              highlightWords={["atomically", "cryptographic", "150ms"]}
+            />
           </section>
 
           {/* Live Upcoming Public Events */}
