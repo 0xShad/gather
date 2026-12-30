@@ -12,10 +12,10 @@ import { CARD_SPRING, REDUCED_FADE } from "@/lib/motion";
 import { ActivityAreaChart } from "@/components/charts/activity-area-chart";
 import { EventsBarChart } from "@/components/charts/events-bar-chart";
 import { EventCalendar } from "@/components/events/event-calendar";
+import { OrgOverviewContentSkeleton } from "@/components/layout/org-workspace-skeleton";
 import { Alert } from "@/components/ui/alert";
 import { RoleBadge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 
 export default function OrgOverviewPage() {
   const { orgId } = useParams<{ orgId: string }>();
@@ -79,15 +79,7 @@ export default function OrgOverviewPage() {
   }
 
   if (!org) {
-    return (
-      <div aria-busy="true" aria-label="Loading organization" className="space-y-5">
-        <Skeleton className="h-12 w-1/2" />
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_308px]">
-          <Skeleton className="h-[320px] rounded-[22px]" />
-          <Skeleton className="h-[320px] rounded-[22px]" />
-        </div>
-      </div>
-    );
+    return <OrgOverviewContentSkeleton />;
   }
 
   const checkInRate = analytics?.totals.checkInRate ?? 0;
