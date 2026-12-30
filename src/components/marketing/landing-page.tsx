@@ -2,21 +2,63 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Calendar, CheckCircle } from "iconoir-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ArrowRight, Calendar, CheckCircle, QrCode, ScanQrCode, StatsReport } from "iconoir-react";
 import { EventCard } from "@/components/events/event-card";
 import { PublicHeader } from "@/components/layout/public-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { buttonClasses } from "@/components/ui/button";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listPublicEvents, type EventItem } from "@/lib/events-client";
-import { CARD_SPRING, HERO_SPRING, REDUCED_FADE } from "@/lib/motion";
+import { CARD_SPRING, HERO_SPRING, REDUCED_FADE, TAB_SPRING } from "@/lib/motion";
+
+type ShowcaseTab = "dashboard" | "ticket" | "scanner";
+
+const SHOWCASE_VIEWS: Record<
+  ShowcaseTab,
+  {
+    label: string;
+    caption: string;
+    src: string;
+    alt: string;
+    route: string;
+  }
+> = {
+  dashboard: {
+    label: "Live Attendance",
+    caption:
+      "Real-time SSE check-in counters, searchable attendee roster, CSV export, and per-event staff assignment.",
+    src: "/screenshots/dashboard.png",
+    alt: "Gather live event attendance dashboard showing registrations, check-in metrics, and attendee list",
+    route: "/orgs/[org]/events/[event]",
+  },
+  ticket: {
+    label: "QR Ticket Pass",
+    caption:
+      "Owner-only AES-256-GCM encrypted QR passes with one-click calendar export (.ics) and printable pass layout.",
+    src: "/screenshots/ticket.png",
+    alt: "Gather attendee QR ticket pass with active status, event details, and calendar export actions",
+    route: "/me/registrations/[id]/ticket",
+  },
+  scanner: {
+    label: "Door Check-In",
+    caption:
+      "Mobile-first camera QR scanner with manual token fallback and atomic, duplicate-proof check-in verification.",
+    src: "/screenshots/scanner.png",
+    alt: "Gather mobile-first QR scanner screen with camera view and manual ticket token check-in",
+    route: "/orgs/[org]/events/[event]/scanner",
+  },
+};
 
 export function LandingPage() {
   const prefersReducedMotion = useReducedMotion();
+  const [activeShowcase, setActiveShowcase] = React.useState<ShowcaseTab>("dashboard");
   const [events, setEvents] = React.useState<EventItem[]>([]);
   const [loadingEvents, setLoadingEvents] = React.useState(true);
   const [eventsError, setEventsError] = React.useState(false);
+
+  const currentShowcase = SHOWCASE_VIEWS[activeShowcase];
 
   React.useEffect(() => {
     const ctrl = new AbortController();
@@ -146,6 +188,82 @@ export function LandingPage() {
               </div>
             </div>
           </motion.div>
+        </section>
+
+        {/* Authentic Product Showcase (Real App Screenshots) */}
+        <section className="py-6 pb-16" aria-label="Inside Gather">
+          <div className="rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-5 shadow-[var(--shadow-card)] sm:rounded-[28px] sm:p-8">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+              <div className="max-w-xl">
+                <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+                  Inside the Workspace
+                </p>
+                <h2 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[28px]">
+                  Built for the whole event lifecycle
+                </h2>
+              </div>
+
+              <SegmentedTabs<ShowcaseTab>
+                layoutId="landing-showcase-tabs"
+                value={activeShowcase}
+                onChange={setActiveShowcase}
+                items={[
+                  {
+                    value: "dashboard",
+                    label: "Live Attendance",
+                    icon: <StatsReport className="h-4 w-4 shrink-0" strokeWidth={1.8} />,
+                  },
+                  {
+                    value: "ticket",
+                    label: "QR Pass",
+                    icon: <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} />,
+                  },
+                  {
+                    value: "scanner",
+                    label: "Door Scanner",
+                    icon: <ScanQrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} />,
+                  },
+                ]}
+              />
+            </div>
+
+            <div className="mt-6 rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2.5 sm:p-3.5">
+              <div className="mb-2.5 flex items-center justify-between px-2">
+                <div className="flex items-center gap-1.5" aria-hidden="true">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
+                </div>
+                <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                  gather.app{currentShowcase.route}
+                </span>
+                <span className="w-10" aria-hidden="true" />
+              </div>
+
+              <div className="overflow-hidden rounded-[14px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)]">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeShowcase}
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                    animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                    transition={prefersReducedMotion ? REDUCED_FADE : TAB_SPRING}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={currentShowcase.src}
+                      alt={currentShowcase.alt}
+                      className="block h-auto w-full object-cover"
+                    />
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+
+            <p className="mt-4 text-xs leading-relaxed text-[var(--ink-muted)] sm:text-sm">
+              {currentShowcase.caption}
+            </p>
+          </div>
         </section>
 
         {/* Live Upcoming Public Events */}
