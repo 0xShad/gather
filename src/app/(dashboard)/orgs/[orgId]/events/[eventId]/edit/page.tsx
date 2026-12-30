@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, OpenNewWindow } from "iconoir-react";
 import { EventForm } from "@/components/events/event-form";
 import { EventStatusBadge, EventVisibilityBadge } from "@/components/events/event-status-badge";
 import { Alert } from "@/components/ui/alert";
@@ -95,13 +95,13 @@ export default function EditOrgEventPage() {
         <div>
           <Link
             href={`/orgs/${orgId}/events`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to events
+            <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+            <span>Back to events</span>
           </Link>
           <div className="mt-2 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-3xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[38px]">
               {event ? event.title : "Edit Event"}
             </h1>
             {event ? (
@@ -117,16 +117,20 @@ export default function EditOrgEventPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/orgs/${orgId}/events/${event.id}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
             >
               Dashboard
             </Link>
             <Link
               href={`/events/${event.id}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
             >
-              Public page
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Public page</span>
+              <OpenNewWindow
+                className="h-3.5 w-3.5 shrink-0"
+                strokeWidth={1.8}
+                aria-hidden="true"
+              />
             </Link>
             {event.status === "DRAFT" ? (
               <Button onClick={handlePublish} loading={publishing}>
