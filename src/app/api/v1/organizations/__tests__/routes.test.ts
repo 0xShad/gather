@@ -173,7 +173,7 @@ describe("organizations route handlers", () => {
     const res = await postAccept(
       new Request("http://localhost/api/v1/organizations/invitations/accept", {
         method: "POST",
-        body: JSON.stringify({ token: "expired-token" }),
+        body: JSON.stringify({ token: "expired-token-123456" }),
       })
     );
     expect(res.status).toBe(410);
