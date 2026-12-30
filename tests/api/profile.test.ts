@@ -204,7 +204,8 @@ describe("Profile APIs", () => {
       vi.mocked(prisma.user.update).mockResolvedValueOnce(updatedUser as never);
 
       const formData = new FormData();
-      formData.append("file", new File(["png-bytes"], "avatar.png", { type: "image/png" }));
+      const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      formData.append("file", new File([pngBytes], "avatar.png", { type: "image/png" }));
 
       const res = await avatarPost(
         new Request("http://localhost:3000/api/v1/me/avatar", {

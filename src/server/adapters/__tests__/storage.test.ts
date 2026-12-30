@@ -62,11 +62,19 @@ describe("storage adapter", () => {
   });
 
   it("validates allowed MIME types and payload size limits", () => {
+    const samplePayloads: Record<(typeof ALLOWED_STORAGE_MIME_TYPES)[number], Buffer> = {
+      "image/png": Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      "image/jpeg": Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+      "image/webp": Buffer.from("RIFF\x00\x00\x00\x00WEBPVP8 ", "latin1"),
+      "text/csv": Buffer.from("id,name\n1,Ada\n"),
+      "application/pdf": Buffer.from("%PDF-1.4\n"),
+    };
+
     for (const mime of ALLOWED_STORAGE_MIME_TYPES) {
       const validated = validateUpload({
         key: "uploads/test-file",
         contentType: mime,
-        body: Buffer.from("hello"),
+        body: samplePayloads[mime],
       });
       expect(validated.contentType).toBe(mime);
     }
@@ -106,7 +114,7 @@ describe("storage adapter", () => {
       publicBaseUrl: "http://localhost:3000/uploads",
     });
 
-    const payload = Buffer.from("png-binary-content");
+    const payload = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     const putResult = await provider.putObject({
       key: "orgs/org-1/logo.png",
       contentType: "image/png",
@@ -144,7 +152,7 @@ describe("storage adapter", () => {
     const result = await r2.putObject({
       key: "events/e1/poster.webp",
       contentType: "image/webp",
-      body: Buffer.from("webp-bytes"),
+      body: Buffer.from("RIFF\x00\x00\x00\x00WEBPVP8 ", "latin1"),
     });
 
     expect(result.url).toBe("https://cdn.gather.example.com/events/e1/poster.webp");

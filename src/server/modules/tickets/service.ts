@@ -182,9 +182,24 @@ export async function revokeTicket(
   }
 
   const updated = await prisma.$transaction(async (tx) => {
-    const ticket = await tx.ticket.update({
-      where: { id: existing.id },
+    const ticketUpdate = await tx.ticket.updateMany({
+      where: { id: existing.id, status: "ACTIVE" },
       data: { status: "REVOKED" },
+    });
+
+    if (ticketUpdate.count !== 1) {
+      const latest = await tx.ticket.findUnique({
+        where: { id: existing.id },
+        select: { status: true },
+      });
+      if (latest?.status === "USED") {
+        throw new TicketAlreadyUsedError();
+      }
+      throw new TicketRevokedError();
+    }
+
+    const ticket = await tx.ticket.findUniqueOrThrow({
+      where: { id: existing.id },
       select: {
         id: true,
         registrationId: true,

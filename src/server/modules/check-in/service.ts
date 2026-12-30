@@ -321,6 +321,30 @@ export async function checkInTicket(
         });
       }
 
+      const ticketUpdate = await tx.ticket.updateMany({
+        where: { id: ticket.id, status: "ACTIVE" },
+        data: { status: "USED" },
+      });
+
+      if (ticketUpdate.count !== 1) {
+        const latest = await tx.ticket.findUnique({
+          where: { id: ticket.id },
+          select: {
+            status: true,
+            checkIn: {
+              select: { checkedInAt: true },
+            },
+          },
+        });
+        if (latest?.status === "REVOKED") {
+          throw new TicketRevokedError("Ticket has been revoked.", { outcome: "REVOKED" });
+        }
+        throw new TicketAlreadyUsedError("Ticket has already been checked in.", {
+          outcome: "ALREADY_CHECKED_IN",
+          checkedInAt: latest?.checkIn?.checkedInAt?.toISOString() ?? null,
+        });
+      }
+
       const checkIn = await tx.checkIn.create({
         data: {
           ticketId: ticket.id,
@@ -335,11 +359,6 @@ export async function checkInTicket(
           checkedInAt: true,
           scannerDeviceId: true,
         },
-      });
-
-      await tx.ticket.update({
-        where: { id: ticket.id },
-        data: { status: "USED" },
       });
 
       await recordAuditLog(

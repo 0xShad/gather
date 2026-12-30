@@ -8,9 +8,11 @@ const { mockTx, mockSendEmail } = vi.hoisted(() => ({
       findUnique: vi.fn(),
       count: vi.fn(),
       create: vi.fn(),
+      update: vi.fn(),
     },
     ticket: {
       create: vi.fn(),
+      upsert: vi.fn(),
     },
   },
   mockSendEmail: vi.fn(),

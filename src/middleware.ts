@@ -20,9 +20,8 @@ export function isProtectedPath(pathname: string): boolean {
 
 export function sanitizeNextPath(next: string | null | undefined, fallback = "/orgs"): string {
   if (!next) return fallback;
-  return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")
-    ? next
-    : fallback;
+  if (/[\t\r\n\\]/.test(next)) return fallback;
+  return next.startsWith("/") && !next.startsWith("//") ? next : fallback;
 }
 
 export function hasSessionCookie(request: NextRequest): boolean {

@@ -58,6 +58,8 @@ vi.mock("@/server/db/prisma", () => {
     ticket: {
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
     },
   };
 
@@ -93,6 +95,8 @@ type MockTx = {
   ticket: {
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
+    findUniqueOrThrow: ReturnType<typeof vi.fn>;
   };
 };
 
@@ -510,7 +514,8 @@ describe("registrations and tickets services", () => {
         role: "ORGANIZER",
         status: "ACTIVE",
       } as never);
-      tx.ticket.update.mockResolvedValueOnce({
+      tx.ticket.updateMany.mockResolvedValueOnce({ count: 1 });
+      tx.ticket.findUniqueOrThrow.mockResolvedValueOnce({
         id: TICKET_ID,
         registrationId: REG_ID,
         status: "REVOKED",

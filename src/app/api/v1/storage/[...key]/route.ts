@@ -15,6 +15,13 @@ const IMAGE_EXTENSION_MIME_MAP: Record<string, string> = {
 };
 
 export async function GET(request: Request, context: { params: Promise<{ key: string[] }> }) {
+  if (process.env.VERCEL) {
+    return errorResponse("NOT_FOUND", "Local storage serving is disabled.", {
+      status: 404,
+      request,
+    });
+  }
+
   const env = getEnv();
   if (env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET_NAME) {
     return errorResponse("NOT_FOUND", "Local storage serving is disabled.", {

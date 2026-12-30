@@ -1,6 +1,9 @@
+import { z } from "zod";
 import { prisma } from "@/server/db/prisma";
 import { requireOrgMembership } from "@/server/modules/organizations/rbac";
 import { NotFoundError } from "@/server/modules/organizations/errors";
+
+const uuidSchema = z.string().uuid();
 
 export interface EventAttendanceSnapshot {
   eventId: string;
@@ -117,6 +120,7 @@ export interface CreateEventAttendanceStreamOptions {
   signal: AbortSignal;
   heartbeatIntervalMs?: number;
   snapshotIntervalMs?: number;
+  maxDurationMs?: number;
   broadcaster?: RealtimeBroadcaster;
 }
 
@@ -129,8 +133,13 @@ export async function createEventAttendanceStream(
     signal,
     heartbeatIntervalMs = 25_000,
     snapshotIntervalMs = 15_000,
+    maxDurationMs = 50_000,
     broadcaster = defaultBroadcaster,
   } = options;
+
+  if (!uuidSchema.safeParse(eventId).success) {
+    throw new NotFoundError("Event not found.");
+  }
 
   const event = await prisma.event.findUnique({
     where: { id: eventId },
@@ -185,11 +194,17 @@ export async function createEventAttendanceStream(
           });
       }, snapshotIntervalMs);
 
+      const maxDurationTimer = setTimeout(() => {
+        safeEnqueue("retry: 5000\n\n");
+        cleanup?.();
+      }, maxDurationMs);
+
       cleanup = () => {
         if (closed) return;
         closed = true;
         clearInterval(heartbeatTimer);
         clearInterval(snapshotTimer);
+        clearTimeout(maxDurationTimer);
         unsubscribe();
         signal.removeEventListener("abort", onAbort);
         try {
