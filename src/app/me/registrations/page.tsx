@@ -2,17 +2,23 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Calendar, MapPin, QrCode } from "iconoir-react";
+import { ArrowRight, Calendar, MapPin, QrCode, WarningTriangle } from "iconoir-react";
 import { TimezoneDate } from "@/components/events/timezone-date";
 import { TicketStatusBadge } from "@/components/tickets/qr-code-card";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
-import { listMyRegistrations, type MyRegistrationItem } from "@/lib/tickets-client";
+import {
+  cancelRegistration,
+  listMyRegistrations,
+  type MyRegistrationItem,
+} from "@/lib/tickets-client";
 import { AuthGate, useUser } from "@/lib/use-auth";
 
 function RegistrationsContent() {
@@ -22,6 +28,10 @@ function RegistrationsContent() {
   const [loading, setLoading] = React.useState(true);
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = React.useState<MyRegistrationItem | null>(null);
+  const [canceling, setCanceling] = React.useState(false);
+  const [cancelError, setCancelError] = React.useState<string | null>(null);
+  const [toast, setToast] = React.useState<ToastMessage | null>(null);
 
   const loadInitial = React.useCallback((signal?: AbortSignal) => {
     setLoading(true);
@@ -58,6 +68,39 @@ function RegistrationsContent() {
       setError((err as Error).message || "Failed to load more registrations.");
     } finally {
       setLoadingMore(false);
+    }
+  }
+
+  async function handleConfirmCancel() {
+    if (!cancelTarget) return;
+    setCanceling(true);
+    setCancelError(null);
+    try {
+      const result = await cancelRegistration(cancelTarget.id);
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === cancelTarget.id
+            ? {
+                ...item,
+                status: result.registration.status,
+                ticket:
+                  item.ticket && result.ticket
+                    ? { ...item.ticket, status: result.ticket.status }
+                    : item.ticket,
+              }
+            : item
+        )
+      );
+      setCancelTarget(null);
+      setToast({
+        id: String(Date.now()),
+        message: "Registration canceled",
+        kind: "success",
+      });
+    } catch (err: unknown) {
+      setCancelError(err instanceof Error ? err.message : "Failed to cancel registration.");
+    } finally {
+      setCanceling(false);
     }
   }
 
@@ -184,7 +227,21 @@ function RegistrationsContent() {
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {item.status === "REGISTERED" && item.ticket?.status !== "USED" ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setCancelError(null);
+                          setCancelTarget(item);
+                        }}
+                        className="text-[var(--status-danger)] hover:bg-[var(--status-danger)]/10"
+                      >
+                        Cancel
+                      </Button>
+                    ) : null}
                     {item.ticket ? (
                       <Link
                         href={`/me/registrations/${item.id}/ticket`}
@@ -214,6 +271,58 @@ function RegistrationsContent() {
           </div>
         )}
       </main>
+
+      <Dialog
+        open={cancelTarget !== null}
+        onClose={() => {
+          if (!canceling) {
+            setCancelTarget(null);
+            setCancelError(null);
+          }
+        }}
+        title="Cancel registration?"
+        description={
+          cancelTarget
+            ? `Cancel your registration for ${cancelTarget.event.title}? Your QR ticket will be revoked immediately.`
+            : undefined
+        }
+        icon={
+          <WarningTriangle
+            className="h-5 w-5 text-[var(--status-danger)]"
+            strokeWidth={1.8}
+            aria-hidden="true"
+          />
+        }
+      >
+        {cancelError ? (
+          <p className="mb-3 text-xs font-medium text-[var(--status-danger)]">{cancelError}</p>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={canceling}
+            onClick={() => {
+              setCancelTarget(null);
+              setCancelError(null);
+            }}
+          >
+            Keep Registration
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            loading={canceling}
+            onClick={() => void handleConfirmCancel()}
+          >
+            Cancel Registration
+          </Button>
+        </div>
+      </Dialog>
+
+      <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }
