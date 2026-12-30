@@ -3,13 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, OpenNewWindow } from "iconoir-react";
+import { ArrowLeft, CalendarPlus, OpenNewWindow, PrintingPage } from "iconoir-react";
 import { QrCodeCard } from "@/components/tickets/qr-code-card";
 import { Alert } from "@/components/ui/alert";
-import { buttonClasses } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
+import { downloadEventIcs } from "@/lib/ics";
 import { getRegistrationTicket, type OwnerTicket } from "@/lib/tickets-client";
 import { AuthGate } from "@/lib/use-auth";
 
@@ -36,9 +37,31 @@ function TicketPageContent() {
     return () => ctrl.abort();
   }, [registrationId]);
 
+  function handleAddToCalendar() {
+    if (!ticket) return;
+    downloadEventIcs({
+      id: ticket.event.id,
+      title: ticket.event.title,
+      venueName: ticket.event.venueName,
+      venueAddress: ticket.event.venueAddress,
+      startsAt: ticket.event.startsAt,
+      endsAt: ticket.event.endsAt,
+      url:
+        typeof window !== "undefined"
+          ? `${window.location.origin}/events/${ticket.event.id}`
+          : undefined,
+    });
+  }
+
+  function handlePrintPass() {
+    if (typeof window !== "undefined") {
+      window.print();
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
-      <header className="glass-surface sticky top-0 z-30 border-b border-[var(--border-hairline)]">
+    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)] print:min-h-0 print:bg-white print:text-black">
+      <header className="glass-surface sticky top-0 z-30 border-b border-[var(--border-hairline)] print:hidden">
         <div className="mx-auto flex max-w-xl items-center justify-between px-4 py-3.5 sm:px-6">
           <Link
             href="/me/registrations"
@@ -68,7 +91,7 @@ function TicketPageContent() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-xl px-4 py-8 sm:px-6 print:max-w-none print:px-0 print:py-0">
         {loading ? (
           <div className="space-y-4">
             <Skeleton className="h-12 w-2/3" />
@@ -84,7 +107,17 @@ function TicketPageContent() {
         ) : (
           <div className="space-y-4">
             <QrCodeCard ticket={ticket} />
-            <div className="flex justify-center">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 print:hidden">
+              <Button type="button" variant="outline" size="sm" onClick={handleAddToCalendar}>
+                <CalendarPlus className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <span>Add to Calendar</span>
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={handlePrintPass}>
+                <PrintingPage className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <span>Print pass</span>
+              </Button>
+            </div>
+            <div className="flex justify-center print:hidden">
               <Link
                 href={`/events/${ticket.event.id}`}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
