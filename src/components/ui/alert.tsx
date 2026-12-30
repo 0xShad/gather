@@ -1,14 +1,25 @@
 import * as React from "react";
-import { AlertCircle, CheckCircle2, Info } from "lucide-react";
+import { CheckCircle, InfoCircle, WarningTriangle } from "iconoir-react";
 import { cn } from "@/lib/utils";
 
-type Kind = "error" | "success" | "info";
+type Kind = "error" | "success" | "info" | "warning";
+
 const styles: Record<Kind, string> = {
-  error: "border-red-200 bg-red-50 text-red-800",
-  success: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  info: "border-indigo-200 bg-indigo-50 text-indigo-800",
+  error:
+    "border-[var(--status-danger-border)] bg-[var(--status-danger-soft)] text-[var(--status-danger)]",
+  success:
+    "border-[var(--status-positive-border)] bg-[var(--status-positive-soft)] text-[var(--status-positive)]",
+  info: "border-[var(--status-info-border)] bg-[var(--status-info-soft)] text-[var(--status-info)]",
+  warning:
+    "border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] text-[var(--status-warning)]",
 };
-const icons = { error: AlertCircle, success: CheckCircle2, info: Info };
+
+const icons = {
+  error: WarningTriangle,
+  success: CheckCircle,
+  info: InfoCircle,
+  warning: WarningTriangle,
+};
 
 export function Alert({
   kind = "info",
@@ -25,12 +36,16 @@ export function Alert({
   return (
     <div
       role={kind === "error" ? "alert" : "status"}
-      className={cn("flex gap-3 rounded-lg border p-3 text-sm", styles[kind], className)}
+      className={cn(
+        "flex gap-3 rounded-[18px] border px-4 py-3 text-xs font-medium",
+        styles[kind],
+        className
+      )}
     >
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <div>
-        {title ? <p className="font-medium">{title}</p> : null}
-        {children ? <div>{children}</div> : null}
+      <Icon className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+      <div className="min-w-0 flex-1 leading-relaxed">
+        {title ? <p className="font-semibold">{title}</p> : null}
+        {children ? <div className="text-[var(--ink-primary)]/90">{children}</div> : null}
       </div>
     </div>
   );

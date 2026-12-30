@@ -1,27 +1,32 @@
 import * as React from "react";
-import { Loader2 } from "lucide-react";
+import { Refresh } from "iconoir-react";
 import { cn } from "@/lib/utils";
 
 type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:outline-indigo-600",
-  secondary: "bg-slate-100 text-slate-900 hover:bg-slate-200 focus-visible:outline-slate-500",
+  primary:
+    "bg-[var(--accent-primary)] text-[var(--ink-inverse)] hover:bg-[var(--accent-primary-hover)] focus-visible:outline-[var(--accent-primary)]",
+  secondary:
+    "bg-[var(--surface-subtle)] text-[var(--ink-primary)] hover:bg-[var(--surface-muted)] focus-visible:outline-[var(--accent-primary)]",
   outline:
-    "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 focus-visible:outline-indigo-600",
-  ghost: "text-slate-700 hover:bg-slate-100 focus-visible:outline-indigo-600",
-  danger: "bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600",
+    "border border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] focus-visible:outline-[var(--accent-primary)]",
+  ghost:
+    "text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] focus-visible:outline-[var(--accent-primary)]",
+  danger:
+    "bg-[var(--status-danger)] text-[var(--ink-inverse)] hover:opacity-90 focus-visible:outline-[var(--status-danger)]",
 };
+
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3 text-sm",
+  sm: "h-9 px-3.5 text-xs",
   md: "h-10 px-4 text-sm",
   lg: "h-12 px-6 text-base",
 };
 
 export function buttonClasses(variant: Variant = "primary", size: Size = "md", className?: string) {
   return cn(
-    "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 rounded-[12px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50",
     variants[variant],
     sizes[size],
     className
@@ -47,7 +52,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       className={buttonClasses(variant, size, className)}
       {...props}
     >
-      {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+      {loading ? (
+        <Refresh className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2.2} aria-hidden="true" />
+      ) : null}
       {children}
     </button>
   );
