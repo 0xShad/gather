@@ -3,7 +3,6 @@
 import * as React from "react";
 import { useParams } from "next/navigation";
 import { Group, UserPlus } from "iconoir-react";
-import { z } from "zod";
 import {
   ApiError,
   inviteMember,
@@ -20,12 +19,12 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, inputBaseClasses } from "@/components/ui/input";
 import { FieldError, Label } from "@/components/ui/label";
+import { INPUT_LIMITS, validateInviteEmail } from "@/lib/validation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
 
 const ROLES = Object.keys(ROLE_LABELS) as OrgRole[];
 const inviteRoles = ROLES.filter((r) => r !== "OWNER");
-const emailSchema = z.string().trim().email("Enter a valid email address");
 
 export default function MembersPage() {
   const { orgId } = useParams<{ orgId: string }>();
@@ -80,21 +79,22 @@ export default function MembersPage() {
 
   async function onInvite(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = emailSchema.safeParse(email);
-    if (!parsed.success) {
-      setEmailError(parsed.error.issues[0]?.message ?? "Invalid email");
+    const err = validateInviteEmail(email);
+    if (err) {
+      setEmailError(err);
       return;
     }
+    const normalizedEmail = email.trim().toLowerCase();
     setEmailError(undefined);
     setInviteError(null);
     setInviting(true);
     try {
-      await inviteMember(orgId, { email: parsed.data, role });
+      await inviteMember(orgId, { email: normalizedEmail, role });
       setInviteOpen(false);
       setEmail("");
       setToast({
         id: String(Date.now()),
-        message: `Invitation sent to ${parsed.data}`,
+        message: `Invitation sent to ${normalizedEmail}`,
         kind: "success",
       });
     } catch (err) {
@@ -283,9 +283,17 @@ export default function MembersPage() {
               id="invite-email"
               type="email"
               value={email}
+              maxLength={INPUT_LIMITS.invitation.emailMax}
               disabled={inviting}
               invalid={!!emailError}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (emailError) setEmailError(undefined);
+              }}
+              onBlur={(e) => {
+                const err = validateInviteEmail(e.target.value);
+                setEmailError(err ?? undefined);
+              }}
             />
             <FieldError>{emailError}</FieldError>
           </div>

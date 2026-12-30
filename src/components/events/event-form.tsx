@@ -1,60 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { z } from "zod";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, inputBaseClasses } from "@/components/ui/input";
 import { FieldError, Label } from "@/components/ui/label";
 import type { CreateEventInput, EventItem, EventVisibility } from "@/lib/events-client";
-
-const eventFormSchema = z
-  .object({
-    title: z.string().trim().min(2, "Title must be at least 2 characters").max(160),
-    slug: z
-      .string()
-      .trim()
-      .min(2, "Slug must be at least 2 characters")
-      .max(100)
-      .regex(/^[a-z0-9-]+$/, "Slug can only contain lowercase letters, numbers, and hyphens"),
-    description: z.string().max(4000).optional(),
-    venueName: z.string().max(200).optional(),
-    venueAddress: z.string().max(300).optional(),
-    startsAt: z.string().min(1, "Start date & time is required"),
-    endsAt: z.string().min(1, "End date & time is required"),
-    registrationOpensAt: z.string().optional(),
-    registrationClosesAt: z.string().optional(),
-    capacity: z.coerce
-      .number()
-      .int("Capacity must be a whole number")
-      .min(1, "Capacity must be at least 1")
-      .max(100000, "Capacity cannot exceed 100,000"),
-    visibility: z.enum(["PUBLIC", "UNLISTED"]),
-  })
-  .refine((data) => new Date(data.endsAt) > new Date(data.startsAt), {
-    message: "End time must be after start time",
-    path: ["endsAt"],
-  })
-  .refine(
-    (data) => {
-      if (!data.registrationOpensAt || !data.registrationClosesAt) return true;
-      return new Date(data.registrationClosesAt) > new Date(data.registrationOpensAt);
-    },
-    {
-      message: "Registration close time must be after open time",
-      path: ["registrationClosesAt"],
-    }
-  );
-
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 80);
-}
+import { INPUT_LIMITS, slugify, validateEventForm } from "@/lib/validation";
 
 function toLocalInput(iso?: string | null): string {
   if (!iso) return "";
@@ -104,7 +56,7 @@ export function EventForm({ initial, submitLabel, onSubmit, disabled = false }: 
   function handleTitleChange(val: string) {
     setTitle(val);
     if (!slugTouched) {
-      setSlug(slugify(val));
+      setSlug(slugify(val).slice(0, INPUT_LIMITS.event.slugMax));
     }
   }
 
@@ -112,27 +64,22 @@ export function EventForm({ initial, submitLabel, onSubmit, disabled = false }: 
     e.preventDefault();
     setFormError(null);
 
-    const parsed = eventFormSchema.safeParse({
+    const validation = validateEventForm({
       title,
       slug,
-      description: description.trim() || undefined,
-      venueName: venueName.trim() || undefined,
-      venueAddress: venueAddress.trim() || undefined,
+      description,
+      venueName,
+      venueAddress,
       startsAt,
       endsAt,
-      registrationOpensAt: registrationOpensAt || undefined,
-      registrationClosesAt: registrationClosesAt || undefined,
+      registrationOpensAt: registrationOpensAt || null,
+      registrationClosesAt: registrationClosesAt || null,
       capacity,
       visibility,
     });
 
-    if (!parsed.success) {
-      const nextErrors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0] ?? "form");
-        if (!nextErrors[key]) nextErrors[key] = issue.message;
-      }
-      setFieldErrors(nextErrors);
+    if (!validation.valid) {
+      setFieldErrors(validation.errors);
       return;
     }
 
@@ -140,21 +87,17 @@ export function EventForm({ initial, submitLabel, onSubmit, disabled = false }: 
     setSubmitting(true);
     try {
       await onSubmit({
-        title: parsed.data.title,
-        slug: parsed.data.slug,
-        description: parsed.data.description ?? null,
-        venueName: parsed.data.venueName ?? null,
-        venueAddress: parsed.data.venueAddress ?? null,
-        startsAt: toUtcIso(parsed.data.startsAt),
-        endsAt: toUtcIso(parsed.data.endsAt),
-        registrationOpensAt: parsed.data.registrationOpensAt
-          ? toUtcIso(parsed.data.registrationOpensAt)
-          : null,
-        registrationClosesAt: parsed.data.registrationClosesAt
-          ? toUtcIso(parsed.data.registrationClosesAt)
-          : null,
-        capacity: parsed.data.capacity,
-        visibility: parsed.data.visibility,
+        title: title.trim(),
+        slug: slug.trim(),
+        description: description.trim() || null,
+        venueName: venueName.trim() || null,
+        venueAddress: venueAddress.trim() || null,
+        startsAt: toUtcIso(startsAt),
+        endsAt: toUtcIso(endsAt),
+        registrationOpensAt: registrationOpensAt ? toUtcIso(registrationOpensAt) : null,
+        registrationClosesAt: registrationClosesAt ? toUtcIso(registrationClosesAt) : null,
+        capacity: Number(capacity),
+        visibility,
       });
     } catch (err) {
       setFormError((err as Error).message || "Failed to save event");
@@ -173,6 +116,8 @@ export function EventForm({ initial, submitLabel, onSubmit, disabled = false }: 
           <Input
             id="event-title"
             value={title}
+            maxLength={INPUT_LIMITS.event.titleMax}
+            invalid={!!fieldErrors.title}
             onChange={(e) => handleTitleChange(e.target.value)}
             placeholder="e.g. Gather Product Summit 2026"
             disabled={disabled || submitting}
@@ -186,6 +131,8 @@ export function EventForm({ initial, submitLabel, onSubmit, disabled = false }: 
           <Input
             id="event-slug"
             value={slug}
+            maxLength={INPUT_LIMITS.event.slugMax}
+            invalid={!!fieldErrors.slug}
             onChange={(e) => {
               setSlugTouched(true);
               setSlug(e.target.value);
@@ -203,6 +150,8 @@ export function EventForm({ initial, submitLabel, onSubmit, disabled = false }: 
             id="event-description"
             rows={4}
             value={description}
+            maxLength={INPUT_LIMITS.event.descriptionMax}
+            aria-invalid={!!fieldErrors.description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Share agenda highlights, speakers, and what attendees should know."
             disabled={disabled || submitting}
@@ -216,6 +165,8 @@ export function EventForm({ initial, submitLabel, onSubmit, disabled = false }: 
           <Input
             id="event-venue-name"
             value={venueName}
+            maxLength={INPUT_LIMITS.event.venueNameMax}
+            invalid={!!fieldErrors.venueName}
             onChange={(e) => setVenueName(e.target.value)}
             placeholder="e.g. Innovation Hall"
             disabled={disabled || submitting}
@@ -228,6 +179,8 @@ export function EventForm({ initial, submitLabel, onSubmit, disabled = false }: 
           <Input
             id="event-venue-address"
             value={venueAddress}
+            maxLength={INPUT_LIMITS.event.venueAddressMax}
+            invalid={!!fieldErrors.venueAddress}
             onChange={(e) => setVenueAddress(e.target.value)}
             placeholder="e.g. 120 Market St, San Francisco"
             disabled={disabled || submitting}

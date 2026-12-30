@@ -5,6 +5,7 @@ import { Badge, type SemanticStatus } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { inputBaseClasses, SearchPillInput } from "@/components/ui/input";
+import { INPUT_LIMITS, validateSearchQuery } from "@/lib/validation";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TimezoneDate } from "@/components/events/timezone-date";
@@ -70,7 +71,12 @@ export function AttendeeTable({
             id="attendee-search"
             placeholder="Name or email..."
             value={search}
-            onChange={onSearchChange}
+            maxLength={INPUT_LIMITS.search.queryMax}
+            onChange={(val) => {
+              if (validateSearchQuery(val) === null) {
+                onSearchChange(val);
+              }
+            }}
             className="[&_input]:bg-[var(--surface-elevated)]"
           />
         </div>

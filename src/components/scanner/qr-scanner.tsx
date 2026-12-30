@@ -18,7 +18,8 @@ import { useSound } from "@/components/sound/sound-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FieldError, Label } from "@/components/ui/label";
+import { INPUT_LIMITS, validateTicketToken } from "@/lib/validation";
 import {
   checkInTicket,
   classifyCheckInError,
@@ -124,6 +125,7 @@ export function QrScanner({ eventId }: QrScannerProps) {
   const [lastTokenForRetry, setLastTokenForRetry] = React.useState<string | null>(null);
 
   const [manualToken, setManualToken] = React.useState("");
+  const [manualError, setManualError] = React.useState<string | null>(null);
   const [recentScans, setRecentScans] = React.useState<RecentCheckInItem[]>([]);
   const [recentLoading, setRecentLoading] = React.useState(true);
   const [recentError, setRecentError] = React.useState<string | null>(null);
@@ -299,8 +301,14 @@ export function QrScanner({ eventId }: QrScannerProps) {
 
   function handleManualSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!manualToken.trim() || inFlightRef.current) return;
-    void submitToken(manualToken, "manual");
+    if (inFlightRef.current) return;
+    const tokenErr = validateTicketToken(manualToken);
+    if (tokenErr) {
+      setManualError(tokenErr);
+      return;
+    }
+    setManualError(null);
+    void submitToken(manualToken.trim(), "manual");
   }
 
   function handleRetryLastScan() {
@@ -464,10 +472,17 @@ export function QrScanner({ eventId }: QrScannerProps) {
               spellCheck={false}
               placeholder="Paste or type ticket token..."
               value={manualToken}
-              onChange={(e) => setManualToken(e.target.value)}
+              maxLength={INPUT_LIMITS.scanner.tokenMax}
+              invalid={!!manualError}
+              aria-describedby="manual-token-error"
+              onChange={(e) => {
+                setManualToken(e.target.value);
+                if (manualError) setManualError(null);
+              }}
               disabled={inFlight}
               className="h-12 bg-[var(--surface-elevated)] font-mono text-sm"
             />
+            <FieldError id="manual-token-error">{manualError}</FieldError>
           </div>
           <Button
             type="submit"
