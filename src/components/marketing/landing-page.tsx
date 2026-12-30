@@ -20,6 +20,7 @@ import {
   CollaborativeHeadline,
   type CollaboratorTarget,
 } from "@/components/marketing/live-multi-cursor";
+import { PromoBanner } from "@/components/marketing/promo-banner";
 import { ScrollTextReveal } from "@/components/marketing/scroll-text-reveal";
 import { ShineCard } from "@/components/marketing/shine-card";
 import { useTheme } from "@/components/theme/theme-provider";
@@ -82,8 +83,8 @@ const HERO_COLLABORATORS: readonly CollaboratorTarget[] = [
     tiltDeg: -2.4,
     holdMs: 2600,
     flightDurationMs: 780,
-    flightArc: { x: 26, y: -30 },
-    restOffset: { x: -115, y: -54 },
+    flightArc: { x: 26, y: -32 },
+    restOffset: { x: -165, y: -88 },
   },
   {
     id: "dex",
@@ -95,8 +96,8 @@ const HERO_COLLABORATORS: readonly CollaboratorTarget[] = [
     tiltDeg: 1.6,
     holdMs: 2600,
     flightDurationMs: 820,
-    flightArc: { x: -24, y: 26 },
-    restOffset: { x: 96, y: 48 },
+    flightArc: { x: -26, y: 28 },
+    restOffset: { x: 145, y: 74 },
   },
 ] as const;
 
@@ -142,6 +143,7 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
   const { theme } = useTheme();
   const [activeShowcase, setActiveShowcase] = React.useState<ShowcaseTab>("dashboard");
   const [openFaqIndex, setOpenFaqIndex] = React.useState<number | null>(0);
+  const [heroHovered, setHeroHovered] = React.useState(false);
   const [events, setEvents] = React.useState<EventItem[]>(initialEvents ?? []);
   const [loadingEvents, setLoadingEvents] = React.useState(initialEvents === undefined);
   const [eventsError, setEventsError] = React.useState(false);
@@ -173,6 +175,7 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+      <PromoBanner />
       <PublicHeader showScrollProgress />
 
       <main className="w-full flex-1">
@@ -205,12 +208,16 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
             initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
             transition={prefersReducedMotion ? REDUCED_FADE : HERO_SPRING}
+            onMouseEnter={() => setHeroHovered(true)}
+            onMouseLeave={() => setHeroHovered(false)}
             className="relative z-20 mx-auto max-w-4xl px-4 text-center sm:px-6"
           >
             <CollaborativeHeadline
               text="Run every event from invite to door scan."
               targets={HERO_COLLABORATORS}
               motionConfig={HERO_CURSOR_MOTION}
+              triggerMode="hover"
+              isTriggered={heroHovered}
               className="text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.25rem]"
             />
 
