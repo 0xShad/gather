@@ -137,26 +137,46 @@ describe("attendance-client", () => {
   });
 
   it("lists, assigns, and removes event staff", async () => {
-    const fn = mockFetch(200, {
-      ok: true,
-      requestId: "r5",
-      data: [
-        {
-          id: "s1",
-          eventId: "ev1",
-          userId: "u1",
-          name: "Bob",
-          email: "b@x.com",
-          assignedAt: "2026-01-01T00:00:00Z",
-        },
-      ],
-    });
+    const staffMember = {
+      id: "s1",
+      eventId: "ev1",
+      userId: "u1",
+      assignedById: "u0",
+      createdAt: "2026-01-01T00:00:00Z",
+      user: { id: "u1", name: "Bob", email: "b@x.com", image: null },
+    };
+    const fn = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ ok: true, requestId: "r5", data: { staff: [staffMember] } }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true, requestId: "r6", data: { staff: staffMember } }), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true, requestId: "r7", data: { removed: true } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+    vi.stubGlobal("fetch", fn);
 
     const staff = await listEventStaff("ev1");
     expect(staff).toHaveLength(1);
+    expect(staff[0]!.user.name).toBe("Bob");
     expect(fn.mock.calls[0]![0]).toBe("/api/v1/events/ev1/staff");
 
-    await assignEventStaff("ev1", "u2");
+    const assigned = await assignEventStaff("ev1", "u2");
+    expect(assigned.id).toBe("s1");
     expect(fn.mock.calls[1]![1]?.method).toBe("POST");
 
     await removeEventStaff("ev1", "u2");

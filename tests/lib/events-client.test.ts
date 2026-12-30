@@ -10,11 +10,13 @@ import {
 } from "@/lib/events-client";
 
 function mockFetch(status: number, body: unknown) {
-  const fn = vi.fn().mockResolvedValue(
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { "Content-Type": "application/json" },
-    })
+  const fn = vi.fn().mockImplementation(() =>
+    Promise.resolve(
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      })
+    )
   );
   vi.stubGlobal("fetch", fn);
   return fn;
@@ -34,7 +36,7 @@ describe("events-client", () => {
     expect(page.items).toHaveLength(1);
     expect(page.nextCursor).toBe("c2");
     expect(fn.mock.calls[0]![0]).toBe(
-      "/api/v1/public/events?q=summit&upcoming=true&cursor=c1&limit=20"
+      "/api/v1/public/events?search=summit&upcomingOnly=true&cursor=c1&limit=20"
     );
   });
 
@@ -47,7 +49,7 @@ describe("events-client", () => {
 
     await listOrgEvents("org 1", { status: "DRAFT", q: "workshop" });
     expect(fn.mock.calls[0]![0]).toBe(
-      "/api/v1/organizations/org%201/events?status=DRAFT&q=workshop"
+      "/api/v1/organizations/org%201/events?status=DRAFT&search=workshop"
     );
   });
 
@@ -55,13 +57,14 @@ describe("events-client", () => {
     const fn = mockFetch(200, {
       ok: true,
       requestId: "r3",
-      data: { id: "ev 1", status: "DRAFT" },
+      data: { event: { id: "ev 1", status: "DRAFT" } },
     });
 
-    await getEvent("ev 1");
+    const fetched = await getEvent("ev 1");
+    expect(fetched.id).toBe("ev 1");
     expect(fn.mock.calls[0]![0]).toBe("/api/v1/events/ev%201");
 
-    await createEvent("org1", {
+    const created = await createEvent("org1", {
       title: "Launch",
       slug: "launch",
       startsAt: "2026-05-01T10:00:00.000Z",
@@ -69,18 +72,22 @@ describe("events-client", () => {
       capacity: 100,
       visibility: "PUBLIC",
     });
+    expect(created.id).toBe("ev 1");
     expect(fn.mock.calls[1]![0]).toBe("/api/v1/organizations/org1/events");
     expect(fn.mock.calls[1]![1].method).toBe("POST");
 
-    await updateEvent("ev1", { title: "Launch v2" });
+    const updated = await updateEvent("ev1", { title: "Launch v2" });
+    expect(updated.id).toBe("ev 1");
     expect(fn.mock.calls[2]![0]).toBe("/api/v1/events/ev1");
     expect(fn.mock.calls[2]![1].method).toBe("PATCH");
 
-    await publishEvent("ev1");
+    const published = await publishEvent("ev1");
+    expect(published.id).toBe("ev 1");
     expect(fn.mock.calls[3]![0]).toBe("/api/v1/events/ev1/publish");
     expect(fn.mock.calls[3]![1].method).toBe("POST");
 
-    await cancelEvent("ev1");
+    const canceled = await cancelEvent("ev1");
+    expect(canceled.id).toBe("ev 1");
     expect(fn.mock.calls[4]![0]).toBe("/api/v1/events/ev1/cancel");
     expect(fn.mock.calls[4]![1].method).toBe("POST");
   });
