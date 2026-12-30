@@ -43,6 +43,7 @@ Source of truth documentation lives in `docs/`:
 
 - **Orchestrator (Main Thread — Gemini Neon, medium):** Owns roadmap planning, contract alignment, delegating scoped tasks, coordinating PRs, and reporting phase completion to the user.
 - **Specialist Subagents (Executors — Gemini Hydrogen, medium & Claude Sonnet 5.5, medium):** See `docs/agents/ROLES.md` for role briefs and model assignments (`Backend & DB`, `Frontend & UI/UX`, `QA & Test`, `Security & Code Review`) to balance quotas and add cross-family code review.
+- **Model Fallback Rule:** If `claude-sonnet-5-5` hits quota/rate limits, automatically fall back to `gemini-4-hydrogen` with `thought_level: "low"` (small effort) for that role.
 - **Branch, Commit & PR Rule (`docs/agents/GIT_WORKFLOW.md`):**
   - Never commit feature work directly to `main` after Phase 0.
   - Commit every logical completed chunk using **Conventional Commits** (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`, `ci:`)—e.g., `feat(auth): mount Better Auth with Prisma adapter`.

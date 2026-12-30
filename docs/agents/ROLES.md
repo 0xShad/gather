@@ -2,13 +2,13 @@
 
 This file defines the specialist roles delegated by the Orchestrator via T3 Code (`delegate_task`) on Antigravity, splitting workloads across **Gemini Hydrogen (medium)** and **Claude Sonnet 5.5 (medium)** to preserve quotas and get cross-family code review.
 
-| Role | Default Model (`antigravity`) | Reasoning Effort |
-| --- | --- | --- |
-| Orchestrator / Planner | `gemini-4-neon` | `medium` |
-| Backend & DB Engineer | `gemini-4-hydrogen` | `medium` |
-| Frontend & UI/UX Engineer | `claude-sonnet-5-5` (or `gemini-4-hydrogen`) | `medium` |
-| QA & Test Engineer | `gemini-4-hydrogen` | `medium` |
-| Security & Code Reviewer | `claude-sonnet-5-5` | `medium` |
+| Role | Default Model (`antigravity`) | Reasoning Effort | Fallback (if Claude quota runs out) |
+| --- | --- | --- | --- |
+| Orchestrator / Planner | `gemini-4-neon` | `medium` | — |
+| Backend & DB Engineer | `gemini-4-hydrogen` | `medium` | — |
+| Frontend & UI/UX Engineer | `claude-sonnet-5-5` (or `gemini-4-hydrogen`) | `medium` | `gemini-4-hydrogen` (`low`) |
+| QA & Test Engineer | `gemini-4-hydrogen` | `medium` | — |
+| Security & Code Reviewer | `claude-sonnet-5-5` | `medium` | `gemini-4-hydrogen` (`low`) |
 
 ---
 
