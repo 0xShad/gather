@@ -30,6 +30,10 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
       onClose={onClose}
       onClick={(e) => {
         if (e.target === ref.current) onClose();

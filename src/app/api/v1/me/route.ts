@@ -26,6 +26,9 @@ export async function GET(request: Request) {
         request,
       });
     }
-    throw error;
+    return errorResponse("INTERNAL_ERROR", "An unexpected error occurred.", {
+      status: 500,
+      request,
+    });
   }
 }

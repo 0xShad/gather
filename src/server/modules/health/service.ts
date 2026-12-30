@@ -31,8 +31,12 @@ export async function checkReadiness(): Promise<ReadinessCheckResult> {
     };
   }
 
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Database readiness check timed out.")), 5000);
+    });
+    await Promise.race([prisma.$queryRaw`SELECT 1`, timeoutPromise]);
     return {
       ready: true,
       databaseConfigured: true,
@@ -45,5 +49,9 @@ export async function checkReadiness(): Promise<ReadinessCheckResult> {
       databaseConnected: false,
       reason: "Database connection check failed.",
     };
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }

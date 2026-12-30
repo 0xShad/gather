@@ -50,5 +50,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 }
 
 export function safeNext(next: string | null, fallback: string): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")
+    ? next
+    : fallback;
 }
