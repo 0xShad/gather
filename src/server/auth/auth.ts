@@ -3,12 +3,27 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "@/server/db/prisma";
 import { getEnv } from "@/server/env";
 
+function normalizeOrigin(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
 function createAuthInstance() {
   const env = getEnv();
   const isProduction = env.NODE_ENV === "production";
-  const baseURL = env.BETTER_AUTH_URL ?? env.NEXT_PUBLIC_APP_URL;
+  const vercelUrlOrigin = normalizeOrigin(process.env.VERCEL_URL);
+  const vercelBranchOrigin = normalizeOrigin(process.env.VERCEL_BRANCH_URL);
+  const baseURL =
+    env.BETTER_AUTH_URL ??
+    (process.env.VERCEL_ENV === "preview" ? vercelUrlOrigin : undefined) ??
+    env.NEXT_PUBLIC_APP_URL;
   const trustedOrigins = Array.from(
-    new Set([env.NEXT_PUBLIC_APP_URL, env.BETTER_AUTH_URL].filter((v): v is string => Boolean(v)))
+    new Set(
+      [env.NEXT_PUBLIC_APP_URL, env.BETTER_AUTH_URL, vercelUrlOrigin, vercelBranchOrigin].filter(
+        (v): v is string => Boolean(v)
+      )
+    )
   );
 
   return betterAuth({

@@ -165,6 +165,7 @@ export async function listEventStaff(
   return prisma.eventStaff.findMany({
     where: { eventId: context.eventId },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: 100,
     select: {
       id: true,
       eventId: true,

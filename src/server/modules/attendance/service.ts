@@ -1,4 +1,5 @@
 import type { OrganizationRole, Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/server/db/prisma";
 import { safeRecordAuditLog } from "@/server/modules/audit/service";
 import { buildAttendeesCsv, type AttendeeExportRow } from "./csv";
@@ -11,6 +12,7 @@ import {
 import { MAX_CSV_EXPORT_ROWS, type ExportAttendeesInput } from "./schemas";
 
 const ORGANIZER_ROLES = new Set<OrganizationRole>(["OWNER", "ADMIN", "ORGANIZER"]);
+const uuidSchema = z.string().uuid();
 
 export interface RecentCheckInDto {
   id: string;
@@ -38,6 +40,10 @@ export interface ExportEventAttendeesCsvResult {
 }
 
 async function requireOrganizerEventAccess(actorUserId: string, eventId: string) {
+  if (!uuidSchema.safeParse(eventId).success) {
+    throw new AttendanceNotFoundError("Event not found.");
+  }
+
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     select: {

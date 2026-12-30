@@ -4,6 +4,7 @@ import { createEventAttendanceStream } from "@/server/modules/realtime/sse";
 import { errorResponse } from "@/server/shared/http";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET(request: Request, context: { params: Promise<{ eventId: string }> }) {
   try {
