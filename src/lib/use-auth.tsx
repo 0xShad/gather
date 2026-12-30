@@ -12,6 +12,9 @@ export const useUser = () => React.useContext(UserContext);
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const pathnameRef = React.useRef(pathname);
+  pathnameRef.current = pathname;
+
   const [user, setUser] = React.useState<User | null>(null);
   const [failed, setFailed] = React.useState<string | null>(null);
 
@@ -23,13 +26,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         if (ctrl.signal.aborted) return;
         const err = e as { status?: number; message?: string };
         if (err.status === 401) {
-          router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+          router.replace(`/login?next=${encodeURIComponent(pathnameRef.current)}`);
         } else {
           setFailed(err.message ?? "Unable to load your session.");
         }
       });
     return () => ctrl.abort();
-  }, [router, pathname]);
+  }, [router]);
 
   if (failed) {
     return (
