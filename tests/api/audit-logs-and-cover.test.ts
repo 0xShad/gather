@@ -255,48 +255,68 @@ describe("Audit Logs & Event Cover API", () => {
     }
 
     it.each([
-      { mime: "image/png", name: "cover.png", ext: "png" },
-      { mime: "image/jpeg", name: "cover.jpg", ext: "jpg" },
-      { mime: "image/webp", name: "cover.webp", ext: "webp" },
-    ])("returns 201 for valid $mime upload and records audit log", async ({ mime, name, ext }) => {
-      vi.mocked(prisma.event.findUnique).mockResolvedValueOnce({
-        id: EVENT_ID,
-        organizationId: ORG_ID,
-      } as never);
-      vi.mocked(prisma.organizationMember.findUnique).mockResolvedValueOnce({
-        role: "ORGANIZER",
-        status: "ACTIVE",
-      } as never);
+      {
+        mime: "image/png",
+        name: "cover.png",
+        ext: "png",
+        bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      },
+      {
+        mime: "image/jpeg",
+        name: "cover.jpg",
+        ext: "jpg",
+        bytes: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+      },
+      {
+        mime: "image/webp",
+        name: "cover.webp",
+        ext: "webp",
+        bytes: Buffer.from("RIFF\x00\x00\x00\x00WEBPVP8 ", "latin1"),
+      },
+    ])(
+      "returns 201 for valid $mime upload and records audit log",
+      async ({ mime, name, ext, bytes }) => {
+        vi.mocked(prisma.event.findUnique).mockResolvedValueOnce({
+          id: EVENT_ID,
+          organizationId: ORG_ID,
+        } as never);
+        vi.mocked(prisma.organizationMember.findUnique).mockResolvedValueOnce({
+          role: "ORGANIZER",
+          status: "ACTIVE",
+        } as never);
 
-      putObjectMock.mockImplementationOnce(async (input: { key: string; contentType: string }) => ({
-        key: input.key,
-        url: `/api/v1/storage/${input.key}`,
-        size: 11,
-        contentType: input.contentType,
-      }));
+        putObjectMock.mockImplementationOnce(
+          async (input: { key: string; contentType: string }) => ({
+            key: input.key,
+            url: `/api/v1/storage/${input.key}`,
+            size: bytes.length,
+            contentType: input.contentType,
+          })
+        );
 
-      const file = new File([Buffer.from("image-bytes")], name, { type: mime });
-      const res = await eventCoverPost(buildUploadRequest(file), {
-        params: Promise.resolve({ eventId: EVENT_ID }),
-      });
+        const file = new File([bytes], name, { type: mime });
+        const res = await eventCoverPost(buildUploadRequest(file), {
+          params: Promise.resolve({ eventId: EVENT_ID }),
+        });
 
-      expect(res.status).toBe(201);
-      const body = await res.json();
-      expect(body.ok).toBe(true);
-      expect(body.data.key).toMatch(new RegExp(`^events/${EVENT_ID}/cover-\\d+\\.${ext}$`));
-      expect(body.data.url).toBe(`/api/v1/storage/${body.data.key}`);
-      expect(putObjectMock).toHaveBeenCalledTimes(1);
-      expect(prisma.auditLog.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            organizationId: ORG_ID,
-            eventId: EVENT_ID,
-            actorUserId: "user-123",
-            action: "event.cover_updated",
-          }),
-        })
-      );
-    });
+        expect(res.status).toBe(201);
+        const body = await res.json();
+        expect(body.ok).toBe(true);
+        expect(body.data.key).toMatch(new RegExp(`^events/${EVENT_ID}/cover-\\d+\\.${ext}$`));
+        expect(body.data.url).toBe(`/api/v1/storage/${body.data.key}`);
+        expect(putObjectMock).toHaveBeenCalledTimes(1);
+        expect(prisma.auditLog.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              organizationId: ORG_ID,
+              eventId: EVENT_ID,
+              actorUserId: "user-123",
+              action: "event.cover_updated",
+            }),
+          })
+        );
+      }
+    );
 
     it.each(["text/html", "image/svg+xml", "application/pdf"])(
       "rejects invalid MIME type %s with 400 VALIDATION_ERROR",

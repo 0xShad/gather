@@ -61,6 +61,10 @@ describe("auth middleware", () => {
     expect(sanitizeNextPath("/me/registrations?tab=past")).toBe("/me/registrations?tab=past");
     expect(sanitizeNextPath("//evil.com")).toBe("/orgs");
     expect(sanitizeNextPath("/\\evil.com")).toBe("/orgs");
+    expect(sanitizeNextPath("/orgs\\evil.com")).toBe("/orgs");
+    expect(sanitizeNextPath("/orgs\tevil")).toBe("/orgs");
+    expect(sanitizeNextPath("/orgs\revil")).toBe("/orgs");
+    expect(sanitizeNextPath("/orgs\nevil")).toBe("/orgs");
     expect(sanitizeNextPath("https://evil.com")).toBe("/orgs");
     expect(sanitizeNextPath(null)).toBe("/orgs");
   });

@@ -29,6 +29,7 @@ const { mockPrisma, mockRecordAuditLog } = vi.hoisted(() => {
     ticket: {
       findUnique: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     checkIn: {
       create: vi.fn(),

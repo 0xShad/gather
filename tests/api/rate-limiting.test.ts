@@ -76,14 +76,18 @@ describe("next.config.ts security headers", () => {
       (catchAllRule?.headers ?? []).map((h) => [h.key, h.value])
     );
 
+    expect(headerMap["Content-Security-Policy"]).toContain("default-src 'self'");
+    expect(headerMap["Content-Security-Policy"]).toContain("'unsafe-eval'");
+    expect(headerMap["Cross-Origin-Opener-Policy"]).toBe("same-origin");
     expect(headerMap["X-Content-Type-Options"]).toBe("nosniff");
     expect(headerMap["X-Frame-Options"]).toBe("DENY");
     expect(headerMap["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
     expect(headerMap["Permissions-Policy"]).toBe("camera=(self), microphone=(), geolocation=()");
     expect(headerMap["Strict-Transport-Security"]).toBeUndefined();
+    expect(headerRules?.find((rule) => rule.source === "/api/v1/public/:path*")).toBeUndefined();
   });
 
-  it("includes Strict-Transport-Security header when NODE_ENV is production", async () => {
+  it("includes Strict-Transport-Security and omits unsafe-eval in CSP when NODE_ENV is production", async () => {
     vi.stubEnv("NODE_ENV", "production");
     const headerRules = await nextConfig.headers?.();
     const catchAllRule = headerRules?.find((rule) => rule.source === "/(.*)");
@@ -92,6 +96,8 @@ describe("next.config.ts security headers", () => {
     );
 
     expect(headerMap["Strict-Transport-Security"]).toBe("max-age=31536000; includeSubDomains");
+    expect(headerMap["Content-Security-Policy"]).not.toContain("'unsafe-eval'");
+    expect(headerMap["Cross-Origin-Opener-Policy"]).toBe("same-origin");
   });
 });
 
@@ -176,7 +182,8 @@ describe("API route rate limiting", () => {
     expect(getRes.status).toBe(200);
   });
 
-  it("bypasses rate limiting when DISABLE_RATE_LIMIT is true", async () => {
+  it("bypasses rate limiting when DISABLE_RATE_LIMIT is true in non-production", async () => {
+    vi.stubEnv("NODE_ENV", "test");
     vi.stubEnv("DISABLE_RATE_LIMIT", "true");
     vi.mocked(sessionModule.requireAuth).mockResolvedValue(mockAuthSession);
     vi.mocked(attendanceService.exportEventAttendeesCsv).mockResolvedValue({
@@ -197,6 +204,39 @@ describe("API route rate limiting", () => {
       );
       expect(res.status).toBe(200);
     }
+  });
+
+  it("ignores DISABLE_RATE_LIMIT when NODE_ENV is production or VERCEL is set", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DISABLE_RATE_LIMIT", "true");
+    vi.mocked(sessionModule.requireAuth).mockResolvedValue(mockAuthSession);
+    vi.mocked(attendanceService.exportEventAttendeesCsv).mockResolvedValue({
+      csv: "id\r\n",
+      filename: "attendees.csv",
+      truncated: false,
+      rowCount: 0,
+    });
+
+    const limit = RATE_LIMIT_POLICIES.export.limit;
+    for (let i = 0; i < limit; i++) {
+      const res = await attendeesExportPost(
+        new Request(`http://localhost/api/v1/events/${EVENT_ID}/exports/attendees`, {
+          method: "POST",
+          headers: { "x-vercel-forwarded-for": "203.0.113.31" },
+        }),
+        { params: Promise.resolve({ eventId: EVENT_ID }) }
+      );
+      expect(res.status).toBe(200);
+    }
+
+    const blockedRes = await attendeesExportPost(
+      new Request(`http://localhost/api/v1/events/${EVENT_ID}/exports/attendees`, {
+        method: "POST",
+        headers: { "x-vercel-forwarded-for": "203.0.113.31" },
+      }),
+      { params: Promise.resolve({ eventId: EVENT_ID }) }
+    );
+    expect(blockedRes.status).toBe(429);
   });
 });
 
