@@ -12,6 +12,7 @@ import { INPUT_LIMITS, validateSearchQuery } from "@/lib/validation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
+import { SiteFooter } from "@/components/layout/site-footer";
 import { listPublicEvents, type EventItem } from "@/lib/events-client";
 
 export default function PublicEventsPage() {
@@ -71,7 +72,7 @@ export default function PublicEventsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+    <div className="flex min-h-screen flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
       <header className="glass-surface sticky top-0 z-30 border-b border-[var(--border-hairline)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
@@ -103,7 +104,7 @@ export default function PublicEventsPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 pb-16 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 pb-16 sm:px-6">
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-[10px] font-semibold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
@@ -202,6 +203,7 @@ export default function PublicEventsPage() {
           </>
         )}
       </main>
+      <SiteFooter />
     </div>
   );
 }

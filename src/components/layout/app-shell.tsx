@@ -8,11 +8,15 @@ import {
   Calendar,
   Compass,
   Group,
+  HalfMoon,
   LogOut,
   Menu,
   NavArrowDown,
   Plus,
   QrCode,
+  SoundHigh,
+  SoundOff,
+  SunLight,
   ViewGrid,
   Xmark,
 } from "iconoir-react";
@@ -21,8 +25,8 @@ import { useUser } from "@/lib/use-auth";
 import { ICON_SPRING, MODAL_SPRING, NAV_SPRING, REDUCED_FADE, REDUCED_INSTANT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { OrgSwitcher } from "@/components/layout/org-switcher";
-import { ThemeToggle } from "@/components/theme/theme-provider";
-import { SoundToggle } from "@/components/sound/sound-provider";
+import { useTheme } from "@/components/theme/theme-provider";
+import { useSound } from "@/components/sound/sound-provider";
 
 function getInitials(name?: string | null, email?: string | null) {
   const source = (name || email || "G").trim();
@@ -38,6 +42,9 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
   const router = useRouter();
   const user = useUser();
   const prefersReducedMotion = useReducedMotion();
+  const { theme, toggleTheme } = useTheme();
+  const { enabled: soundEnabled, toggleEnabled: toggleSound } = useSound();
+  const isDark = theme === "dark";
 
   const [orgs, setOrgs] = React.useState<Organization[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -202,28 +209,59 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
           })}
         </nav>
 
-        <div className="flex items-center justify-between gap-2.5 rounded-[24px] bg-[var(--surface-subtle)] px-3.5 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-ink)]">
-              {initials}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-[var(--ink-primary)]">
-                {user?.name || "Organizer"}
-              </p>
-              <p className="truncate text-[11px] text-[var(--ink-muted)]">{user?.email}</p>
-            </div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 rounded-[20px] bg-[var(--surface-subtle)] px-3 py-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              data-cuelume-toggle=""
+              className="flex items-center gap-2 rounded-[12px] px-2 py-1 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--ink-primary)]"
+            >
+              {isDark ? (
+                <HalfMoon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              ) : (
+                <SunLight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              )}
+              <span>{isDark ? "Dark" : "Light"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleSound}
+              data-cuelume-silent=""
+              className="flex items-center gap-2 rounded-[12px] px-2 py-1 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--ink-primary)]"
+            >
+              {soundEnabled ? (
+                <SoundHigh className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              ) : (
+                <SoundOff className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              )}
+              <span>{soundEnabled ? "Sound on" : "Sound off"}</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onSignOut}
-            disabled={signingOut}
-            aria-label="Sign out"
-            title="Sign out"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--ink-primary)] disabled:opacity-50"
-          >
-            <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-          </button>
+
+          <div className="flex items-center justify-between gap-2.5 rounded-[24px] bg-[var(--surface-subtle)] px-3.5 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-ink)]">
+                {initials}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-[var(--ink-primary)]">
+                  {user?.name || "Organizer"}
+                </p>
+                <p className="truncate text-[11px] text-[var(--ink-muted)]">{user?.email}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onSignOut}
+              disabled={signingOut}
+              aria-label="Sign out"
+              title="Sign out"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--ink-primary)] disabled:opacity-50"
+            >
+              <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -258,11 +296,6 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
             />
             <span className="text-[15px] font-bold tracking-[-0.03em]">Gather</span>
           </Link>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-          <SoundToggle />
         </div>
       </header>
 
@@ -304,9 +337,6 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
         <div className="min-w-0 flex-1 pb-12">
           {/* Desktop Top-Right Utility Bar */}
           <div className="mb-4 hidden h-[42px] items-center justify-end gap-2.5 lg:flex">
-            <ThemeToggle className="h-[42px] w-[42px]" />
-            <SoundToggle className="h-[42px] w-[42px]" />
-
             <div ref={accountRef} className="relative">
               <button
                 type="button"
@@ -354,6 +384,67 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
                         <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
                         <span>My Tickets</span>
                       </Link>
+                    </div>
+
+                    <div className="mt-1 border-t border-[var(--border-hairline)] pt-1 space-y-0.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={toggleTheme}
+                        data-cuelume-toggle=""
+                        className="flex w-full items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-left text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                      >
+                        <span className="flex items-center gap-2">
+                          {isDark ? (
+                            <HalfMoon
+                              className="h-4 w-4 shrink-0"
+                              strokeWidth={1.8}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <SunLight
+                              className="h-4 w-4 shrink-0"
+                              strokeWidth={1.8}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>Theme</span>
+                        </span>
+                        <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                          {isDark ? "Dark" : "Light"}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={toggleSound}
+                        data-cuelume-silent=""
+                        className="flex w-full items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-left text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                      >
+                        <span className="flex items-center gap-2">
+                          {soundEnabled ? (
+                            <SoundHigh
+                              className="h-4 w-4 shrink-0"
+                              strokeWidth={1.8}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <SoundOff
+                              className="h-4 w-4 shrink-0"
+                              strokeWidth={1.8}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>Sound</span>
+                        </span>
+                        <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                          {soundEnabled ? "On" : "Off"}
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="mt-1 border-t border-[var(--border-hairline)] pt-1">
                       <button
                         type="button"
                         role="menuitem"
