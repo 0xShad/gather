@@ -271,37 +271,74 @@ export async function registerForEvent(
         }
       }
 
-      const registration = await tx.registration.create({
-        data: {
-          eventId,
-          attendeeUserId: userId,
-          status: "REGISTERED",
-        },
-        select: {
-          id: true,
-          eventId: true,
-          status: true,
-          registeredAt: true,
-        },
-      });
+      const registration = existing
+        ? await tx.registration.update({
+            where: { id: existing.id },
+            data: {
+              status: "REGISTERED",
+              registeredAt: now,
+            },
+            select: {
+              id: true,
+              eventId: true,
+              status: true,
+              registeredAt: true,
+            },
+          })
+        : await tx.registration.create({
+            data: {
+              eventId,
+              attendeeUserId: userId,
+              status: "REGISTERED",
+            },
+            select: {
+              id: true,
+              eventId: true,
+              status: true,
+              registeredAt: true,
+            },
+          });
 
       const rawToken = generateOpaqueTicketToken();
       const tokenHash = hashTicketToken(rawToken);
       const encryptedToken = encryptTicketToken(rawToken);
 
-      const ticket = await tx.ticket.create({
-        data: {
-          registrationId: registration.id,
-          tokenHash,
-          encryptedToken,
-          status: "ACTIVE",
-        },
-        select: {
-          id: true,
-          status: true,
-          issuedAt: true,
-        },
-      });
+      const ticket = existing
+        ? await tx.ticket.upsert({
+            where: { registrationId: registration.id },
+            update: {
+              tokenHash,
+              encryptedToken,
+              status: "ACTIVE",
+              issuedAt: now,
+              expiresAt: null,
+            },
+            create: {
+              registrationId: registration.id,
+              tokenHash,
+              encryptedToken,
+              status: "ACTIVE",
+              issuedAt: now,
+            },
+            select: {
+              id: true,
+              status: true,
+              issuedAt: true,
+            },
+          })
+        : await tx.ticket.create({
+            data: {
+              registrationId: registration.id,
+              tokenHash,
+              encryptedToken,
+              status: "ACTIVE",
+            },
+            select: {
+              id: true,
+              status: true,
+              issuedAt: true,
+            },
+          });
 
       await safeRecordAuditLog(
         {
@@ -499,43 +536,86 @@ export async function registerGuestForEvent(
         }
       }
 
-      const registration = await tx.registration.create({
-        data: {
-          eventId,
-          attendeeUserId: null,
-          guestName,
-          guestEmail,
-          referralSource,
-          guestNotes: notes ?? null,
-          status: "REGISTERED",
-        },
-        select: {
-          id: true,
-          eventId: true,
-          status: true,
-          registeredAt: true,
-          guestName: true,
-          guestEmail: true,
-        },
-      });
+      const registration = existing
+        ? await tx.registration.update({
+            where: { id: existing.id },
+            data: {
+              guestName,
+              guestEmail,
+              referralSource,
+              guestNotes: notes ?? null,
+              status: "REGISTERED",
+              registeredAt: now,
+            },
+            select: {
+              id: true,
+              eventId: true,
+              status: true,
+              registeredAt: true,
+              guestName: true,
+              guestEmail: true,
+            },
+          })
+        : await tx.registration.create({
+            data: {
+              eventId,
+              attendeeUserId: null,
+              guestName,
+              guestEmail,
+              referralSource,
+              guestNotes: notes ?? null,
+              status: "REGISTERED",
+            },
+            select: {
+              id: true,
+              eventId: true,
+              status: true,
+              registeredAt: true,
+              guestName: true,
+              guestEmail: true,
+            },
+          });
 
       const rawToken = generateOpaqueTicketToken();
       const tokenHash = hashTicketToken(rawToken);
       const encryptedToken = encryptTicketToken(rawToken);
 
-      const ticket = await tx.ticket.create({
-        data: {
-          registrationId: registration.id,
-          tokenHash,
-          encryptedToken,
-          status: "ACTIVE",
-        },
-        select: {
-          id: true,
-          status: true,
-          issuedAt: true,
-        },
-      });
+      const ticket = existing
+        ? await tx.ticket.upsert({
+            where: { registrationId: registration.id },
+            update: {
+              tokenHash,
+              encryptedToken,
+              status: "ACTIVE",
+              issuedAt: now,
+              expiresAt: null,
+            },
+            create: {
+              registrationId: registration.id,
+              tokenHash,
+              encryptedToken,
+              status: "ACTIVE",
+              issuedAt: now,
+            },
+            select: {
+              id: true,
+              status: true,
+              issuedAt: true,
+            },
+          })
+        : await tx.ticket.create({
+            data: {
+              registrationId: registration.id,
+              tokenHash,
+              encryptedToken,
+              status: "ACTIVE",
+            },
+            select: {
+              id: true,
+              status: true,
+              issuedAt: true,
+            },
+          });
 
       await safeRecordAuditLog(
         {
@@ -833,24 +913,43 @@ export async function cancelRegistration(
       );
     }
 
-    const updatedRegistration = await tx.registration.update({
-      where: { id: registration.id },
+    const regUpdate = await tx.registration.updateMany({
+      where: { id: registration.id, status: "REGISTERED" },
       data: { status: "CANCELED" },
-      select: {
-        id: true,
-        eventId: true,
-        status: true,
-      },
     });
+
+    if (regUpdate.count !== 1) {
+      throw new RegistrationConflictError("Registration is already canceled.");
+    }
+
+    const updatedRegistration = {
+      id: registration.id,
+      eventId: registration.eventId,
+      status: "CANCELED" as RegistrationStatus,
+    };
 
     let updatedTicket: { id: string; status: TicketStatus } | null = null;
     if (registration.ticket) {
       if (registration.ticket.status === "ACTIVE") {
-        updatedTicket = await tx.ticket.update({
-          where: { id: registration.ticket.id },
+        const ticketUpdate = await tx.ticket.updateMany({
+          where: { id: registration.ticket.id, status: "ACTIVE" },
           data: { status: "REVOKED" },
-          select: { id: true, status: true },
         });
+        if (ticketUpdate.count !== 1) {
+          const latestTicket = await tx.ticket.findUnique({
+            where: { id: registration.ticket.id },
+            select: { status: true },
+          });
+          if (latestTicket?.status === "USED") {
+            throw new RegistrationConflictError(
+              "Cannot cancel a registration that has already been checked in."
+            );
+          }
+        }
+        updatedTicket = {
+          id: registration.ticket.id,
+          status: "REVOKED",
+        };
       } else {
         updatedTicket = {
           id: registration.ticket.id,
