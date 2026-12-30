@@ -19,6 +19,7 @@ import {
   SoundHigh,
   SoundOff,
   SunLight,
+  User as UserIcon,
   ViewGrid,
   Xmark,
 } from "iconoir-react";
@@ -53,7 +54,12 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
   const [navOpen, setNavOpen] = React.useState(false);
   const [accountOpen, setAccountOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const [avatarError, setAvatarError] = React.useState(false);
   const accountRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    setAvatarError(false);
+  }, [user?.image]);
 
   React.useEffect(() => {
     const ctrl = new AbortController();
@@ -105,6 +111,7 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
   ];
   const secondaryNav = [
     { href: "/events", label: "Browse Events", icon: Compass },
+    { href: "/me/profile", label: "Profile", icon: UserIcon },
     { href: "/me/registrations", label: "My Tickets", icon: QrCode },
   ];
 
@@ -246,9 +253,22 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
           </div>
 
           <div className="flex items-center justify-between gap-2.5 rounded-[24px] bg-[var(--surface-subtle)] px-3.5 py-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-ink)]">
-                {initials}
+            <Link
+              href="/me/profile"
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[14px] transition-opacity hover:opacity-85"
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-ink)]">
+                {user?.image && !avatarError ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={user.image}
+                    alt={user.name ? `${user.name} avatar` : "User avatar"}
+                    onError={() => setAvatarError(true)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
               </div>
               <div className="min-w-0">
                 <p className="truncate text-xs font-semibold text-[var(--ink-primary)]">
@@ -256,7 +276,7 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
                 </p>
                 <p className="truncate text-[11px] text-[var(--ink-muted)]">{user?.email}</p>
               </div>
-            </div>
+            </Link>
             <button
               type="button"
               onClick={onSignOut}
@@ -351,8 +371,18 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
                 onClick={() => setAccountOpen((o) => !o)}
                 className="flex h-[42px] items-center gap-2.5 rounded-[30px] bg-[var(--surface-subtle)] py-[5px] pr-3 pl-[5px] text-[13px] font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-muted)]"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-ink)]">
-                  {initials}
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-ink)]">
+                  {user?.image && !avatarError ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={user.image}
+                      alt={user.name ? `${user.name} avatar` : "User avatar"}
+                      onError={() => setAvatarError(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    initials
+                  )}
                 </span>
                 <span className="max-w-36 truncate">{user?.name || user?.email || "Account"}</span>
                 <NavArrowDown
@@ -381,6 +411,19 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
                       <p className="truncate text-[11px] text-[var(--ink-muted)]">{user?.email}</p>
                     </div>
                     <div className="mt-1 space-y-0.5">
+                      <Link
+                        href="/me/profile"
+                        role="menuitem"
+                        onClick={() => setAccountOpen(false)}
+                        className="flex items-center gap-2 rounded-[12px] px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                      >
+                        <UserIcon
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
+                        <span>Profile</span>
+                      </Link>
                       <Link
                         href="/me/registrations"
                         role="menuitem"
