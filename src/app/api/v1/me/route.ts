@@ -1,5 +1,5 @@
 import { requireAuth, UnauthorizedError } from "@/server/modules/auth/session";
-import { errorResponse, okResponse } from "@/server/shared/http";
+import { errorResponse, internalErrorResponse, okResponse } from "@/server/shared/http";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +26,6 @@ export async function GET(request: Request) {
         request,
       });
     }
-    return errorResponse("INTERNAL_ERROR", "An unexpected error occurred.", {
-      status: 500,
-      request,
-    });
+    return internalErrorResponse(error, request);
   }
 }

@@ -1,5 +1,5 @@
 import { UnauthorizedError } from "@/server/modules/auth/session";
-import { errorResponse } from "@/server/shared/http";
+import { errorResponse, internalErrorResponse } from "@/server/shared/http";
 import { EventServiceError } from "./errors";
 
 export class InvalidJsonBodyError extends Error {
@@ -47,8 +47,5 @@ export function handleEventRouteError(error: unknown, request: Request) {
     });
   }
 
-  return errorResponse("INTERNAL_ERROR", "An unexpected error occurred.", {
-    status: 500,
-    request,
-  });
+  return internalErrorResponse(error, request);
 }

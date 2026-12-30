@@ -1,5 +1,5 @@
 import { UnauthorizedError } from "@/server/modules/auth/session";
-import { type ApiErrorCode, errorResponse } from "@/server/shared/http";
+import { type ApiErrorCode, errorResponse, internalErrorResponse } from "@/server/shared/http";
 
 export class DomainError extends Error {
   readonly code: ApiErrorCode;
@@ -56,8 +56,5 @@ export function mapRouteError(error: unknown, request?: Request) {
   if (error instanceof DomainError) {
     return errorResponse(error.code, error.message, { status: error.status, request });
   }
-  return errorResponse("INTERNAL_ERROR", "An unexpected error occurred.", {
-    status: 500,
-    request,
-  });
+  return internalErrorResponse(error, request);
 }
