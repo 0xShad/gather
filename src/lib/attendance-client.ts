@@ -2,6 +2,36 @@ import { ApiError, request, type ApiErrorBody, type Page } from "@/lib/api-clien
 
 export type RegistrationStatus = "REGISTERED" | "CANCELED" | "WAITLISTED";
 
+export interface DailyActivityPoint {
+  date: string;
+  label: string;
+  registrations: number;
+  checkIns: number;
+}
+
+export interface TopEventMetric {
+  id: string;
+  title: string;
+  startsAt: string;
+  status: string;
+  registrations: number;
+  checkIns: number;
+  capacity: number | null;
+}
+
+export interface OrgAnalyticsSummary {
+  organizationId: string;
+  totals: {
+    totalEvents: number;
+    publishedEvents: number;
+    totalRegistrations: number;
+    totalCheckIns: number;
+    checkInRate: number;
+  };
+  dailySeries: DailyActivityPoint[];
+  topEvents: TopEventMetric[];
+}
+
 export interface EventAnalyticsSummary {
   eventId: string;
   totalRegistrations: number;
@@ -15,6 +45,7 @@ export interface EventAnalyticsSummary {
     attendeeName: string;
     checkedInAt: string;
   }>;
+  dailySeries?: DailyActivityPoint[];
 }
 
 export interface EventAttendeeItem {
@@ -83,6 +114,13 @@ export interface EventStaffMember {
     email: string;
     image: string | null;
   };
+}
+
+export function getOrganizationAnalytics(orgId: string, signal?: AbortSignal) {
+  return request<OrgAnalyticsSummary>(
+    `/api/v1/organizations/${encodeURIComponent(orgId)}/analytics`,
+    { signal }
+  );
 }
 
 export function getEventAnalyticsSummary(eventId: string, signal?: AbortSignal) {
