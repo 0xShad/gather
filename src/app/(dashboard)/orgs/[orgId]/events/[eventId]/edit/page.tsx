@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { peekCache, subscribeCache } from "@/lib/client-cache";
 import {
   cancelEvent,
   getEvent,
@@ -33,10 +34,20 @@ import { cn } from "@/lib/utils";
 const ALLOWED_COVER_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
+function unwrapEvent(raw: EventItem | { event: EventItem }): EventItem {
+  return raw && typeof raw === "object" && "event" in raw ? raw.event : raw;
+}
+
 export default function EditOrgEventPage() {
   const { orgId, eventId } = useParams<{ orgId: string; eventId: string }>();
-  const [event, setEvent] = React.useState<EventItem | null>(null);
-  const [loading, setLoading] = React.useState(true);
+  const eventKey = `/api/v1/events/${encodeURIComponent(eventId)}`;
+  const [event, setEvent] = React.useState<EventItem | null>(() => {
+    const cached = peekCache<EventItem | { event: EventItem }>(eventKey);
+    return cached ? unwrapEvent(cached.data) : null;
+  });
+  const [loading, setLoading] = React.useState(
+    () => peekCache<EventItem | { event: EventItem }>(eventKey) === null
+  );
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
@@ -50,8 +61,21 @@ export default function EditOrgEventPage() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
+    const cached = peekCache<EventItem | { event: EventItem }>(eventKey);
+    if (cached) {
+      setEvent(unwrapEvent(cached.data));
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
     const ctrl = new AbortController();
-    setLoading(true);
+    const unsub = subscribeCache<EventItem | { event: EventItem }>(eventKey, (raw) => {
+      setEvent(unwrapEvent(raw));
+      setError(null);
+      setLoading(false);
+    });
+
     getEvent(eventId, ctrl.signal)
       .then((data) => {
         setEvent(data);
@@ -65,8 +89,11 @@ export default function EditOrgEventPage() {
       .finally(() => {
         if (!ctrl.signal.aborted) setLoading(false);
       });
-    return () => ctrl.abort();
-  }, [eventId]);
+    return () => {
+      ctrl.abort();
+      unsub();
+    };
+  }, [eventId, eventKey]);
 
   async function handleUpdate(input: CreateEventInput) {
     setNotice(null);

@@ -12,7 +12,9 @@ import {
   updateMember,
   type Member,
   type OrgRole,
+  type Page,
 } from "@/lib/api-client";
+import { peekCache, subscribeCache } from "@/lib/client-cache";
 import { Alert } from "@/components/ui/alert";
 import { RoleBadge, ROLE_LABELS } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,9 +30,14 @@ const inviteRoles = ROLES.filter((r) => r !== "OWNER");
 
 export default function MembersPage() {
   const { orgId } = useParams<{ orgId: string }>();
-  const [members, setMembers] = React.useState<Member[]>([]);
-  const [cursor, setCursor] = React.useState<string | null>(null);
-  const [loading, setLoading] = React.useState(true);
+  const membersKey = `/api/v1/organizations/${encodeURIComponent(orgId)}/members?limit=25`;
+  const [members, setMembers] = React.useState<Member[]>(
+    () => peekCache<Page<Member>>(membersKey)?.data.items ?? []
+  );
+  const [cursor, setCursor] = React.useState<string | null>(
+    () => peekCache<Page<Member>>(membersKey)?.data.nextCursor ?? null
+  );
+  const [loading, setLoading] = React.useState(() => peekCache<Page<Member>>(membersKey) === null);
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
@@ -49,8 +56,23 @@ export default function MembersPage() {
   const [removeError, setRemoveError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    const cached = peekCache<Page<Member>>(membersKey);
+    if (cached) {
+      setMembers(cached.data.items);
+      setCursor(cached.data.nextCursor);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
     const ctrl = new AbortController();
-    setLoading(true);
+    const unsub = subscribeCache<Page<Member>>(membersKey, (p) => {
+      setMembers(p.items);
+      setCursor(p.nextCursor);
+      setError(null);
+      setLoading(false);
+    });
+
     listMembers(orgId, {}, ctrl.signal)
       .then((p) => {
         setMembers(p.items);
@@ -59,8 +81,11 @@ export default function MembersPage() {
       })
       .catch((e: unknown) => !ctrl.signal.aborted && setError((e as Error).message))
       .finally(() => !ctrl.signal.aborted && setLoading(false));
-    return () => ctrl.abort();
-  }, [orgId, attempt]);
+    return () => {
+      ctrl.abort();
+      unsub();
+    };
+  }, [orgId, membersKey, attempt]);
 
   async function loadMore() {
     if (!cursor) return;

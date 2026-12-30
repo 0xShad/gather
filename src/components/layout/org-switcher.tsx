@@ -4,7 +4,9 @@ import * as React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, NavArrowDown, Plus } from "iconoir-react";
-import type { Organization } from "@/lib/api-client";
+import { getOrganization, type Organization } from "@/lib/api-client";
+import { getOrganizationAnalytics } from "@/lib/attendance-client";
+import { listOrgEvents } from "@/lib/events-client";
 import { ICON_SPRING, REDUCED_FADE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -84,6 +86,16 @@ export function OrgSwitcher({
                       <Link
                         href={`/orgs/${o.id}`}
                         onClick={() => setOpen(false)}
+                        onMouseEnter={() => {
+                          void getOrganization(o.id).catch(() => undefined);
+                          void getOrganizationAnalytics(o.id).catch(() => undefined);
+                          void listOrgEvents(o.id, { limit: 100 }).catch(() => undefined);
+                        }}
+                        onFocus={() => {
+                          void getOrganization(o.id).catch(() => undefined);
+                          void getOrganizationAnalytics(o.id).catch(() => undefined);
+                          void listOrgEvents(o.id, { limit: 100 }).catch(() => undefined);
+                        }}
                         className={cn(
                           "flex items-center justify-between rounded-[12px] px-3 py-2 text-xs font-medium transition-colors",
                           selected

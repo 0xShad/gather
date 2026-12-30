@@ -14,6 +14,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
+import type { Page } from "@/lib/api-client";
+import { peekCache, subscribeCache } from "@/lib/client-cache";
 import {
   cancelRegistration,
   listMyRegistrations,
@@ -21,19 +23,27 @@ import {
 } from "@/lib/tickets-client";
 import { AuthGate, useUser } from "@/lib/use-auth";
 
+const REGISTRATIONS_KEY = "/api/v1/me/registrations?limit=25";
+
 function RegistrationsContent() {
   const user = useUser();
-  const [items, setItems] = React.useState<MyRegistrationItem[]>([]);
-  const [nextCursor, setNextCursor] = React.useState<string | null>(null);
-  const [loading, setLoading] = React.useState(true);
+  const initialPage = React.useMemo(
+    () => peekCache<Page<MyRegistrationItem>>(REGISTRATIONS_KEY)?.data ?? null,
+    []
+  );
+  const [items, setItems] = React.useState<MyRegistrationItem[]>(initialPage?.items ?? []);
+  const [nextCursor, setNextCursor] = React.useState<string | null>(
+    initialPage?.nextCursor ?? null
+  );
+  const [loading, setLoading] = React.useState(initialPage === null);
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = React.useState<MyRegistrationItem | null>(null);
   const [canceling, setCanceling] = React.useState(false);
   const [cancelError, setCancelError] = React.useState<string | null>(null);
 
-  const loadInitial = React.useCallback((signal?: AbortSignal) => {
-    setLoading(true);
+  const loadInitial = React.useCallback((signal?: AbortSignal, showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     setError(null);
     listMyRegistrations({ limit: 25 }, signal)
       .then((page) => {
@@ -52,9 +62,18 @@ function RegistrationsContent() {
 
   React.useEffect(() => {
     const ctrl = new AbortController();
-    loadInitial(ctrl.signal);
-    return () => ctrl.abort();
-  }, [loadInitial]);
+    const unsub = subscribeCache<Page<MyRegistrationItem>>(REGISTRATIONS_KEY, (page) => {
+      setItems(page.items);
+      setNextCursor(page.nextCursor);
+      setError(null);
+      setLoading(false);
+    });
+    loadInitial(ctrl.signal, initialPage === null);
+    return () => {
+      ctrl.abort();
+      unsub();
+    };
+  }, [loadInitial, initialPage]);
 
   async function handleLoadMore() {
     if (!nextCursor || loadingMore) return;

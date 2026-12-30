@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
 import { SoundToggle, SoundVolumeControl, useSound } from "@/components/sound/sound-provider";
 import { ThemeToggle, useTheme } from "@/components/theme/theme-provider";
+import { peekCache, subscribeCache } from "@/lib/client-cache";
 import {
   ALLOWED_AVATAR_TYPES,
   MAX_AVATAR_BYTES,
@@ -57,21 +58,30 @@ function getInitials(name?: string | null, email?: string | null) {
   return source.slice(0, 2).toUpperCase();
 }
 
+function unwrapProfile(raw: UserProfile | { user: UserProfile }): UserProfile {
+  return raw && typeof raw === "object" && "user" in raw ? raw.user : raw;
+}
+
 function ProfileContent() {
   const sessionUser = useUser();
   const { theme, setTheme } = useTheme();
   const { enabled: soundEnabled, toggleEnabled: toggleSound } = useSound();
 
-  const [profile, setProfile] = React.useState<UserProfile | null>(null);
-  const [loading, setLoading] = React.useState(true);
+  const initialProfile = React.useMemo(() => {
+    const cached = peekCache<UserProfile | { user: UserProfile }>("/api/v1/me");
+    return cached ? unwrapProfile(cached.data) : null;
+  }, []);
+
+  const [profile, setProfile] = React.useState<UserProfile | null>(initialProfile);
+  const [loading, setLoading] = React.useState(initialProfile === null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
 
-  const [name, setName] = React.useState(sessionUser?.name ?? "");
+  const [name, setName] = React.useState(initialProfile?.name ?? sessionUser?.name ?? "");
   const [nameError, setNameError] = React.useState<string | null>(null);
   const [saveState, setSaveState] = useActionFeedback();
 
   const [avatarPreview, setAvatarPreview] = React.useState<string | null>(
-    sessionUser?.image ?? null
+    initialProfile?.image ?? sessionUser?.image ?? null
   );
   const [avatarImgError, setAvatarImgError] = React.useState(false);
   const [avatarError, setAvatarError] = React.useState<string | null>(null);
@@ -82,8 +92,19 @@ function ProfileContent() {
 
   React.useEffect(() => {
     const ctrl = new AbortController();
-    setLoading(true);
+    if (!initialProfile) {
+      setLoading(true);
+    }
     setLoadError(null);
+
+    const unsub = subscribeCache<UserProfile | { user: UserProfile }>("/api/v1/me", (raw) => {
+      const data = unwrapProfile(raw);
+      setProfile(data);
+      setName(data.name ?? "");
+      setAvatarPreview(data.image ?? null);
+      setAvatarImgError(false);
+      setLoading(false);
+    });
 
     getProfile(ctrl.signal)
       .then((data) => {
@@ -101,8 +122,11 @@ function ProfileContent() {
         if (!ctrl.signal.aborted) setLoading(false);
       });
 
-    return () => ctrl.abort();
-  }, []);
+    return () => {
+      ctrl.abort();
+      unsub();
+    };
+  }, [initialProfile]);
 
   async function handleSaveDetails(e: React.FormEvent) {
     e.preventDefault();

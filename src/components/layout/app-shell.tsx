@@ -23,7 +23,19 @@ import {
   ViewGrid,
   Xmark,
 } from "iconoir-react";
-import { listOrganizations, signOut, type Organization } from "@/lib/api-client";
+import {
+  getOrganization,
+  listMembers,
+  listOrganizations,
+  signOut,
+  type Organization,
+  type Page,
+} from "@/lib/api-client";
+import { getOrganizationAnalytics } from "@/lib/attendance-client";
+import { peekCache, subscribeCache } from "@/lib/client-cache";
+import { listOrgEvents, listPublicEvents } from "@/lib/events-client";
+import { getProfile } from "@/lib/profile-client";
+import { listMyRegistrations } from "@/lib/tickets-client";
 import { useUser } from "@/lib/use-auth";
 import { ICON_SPRING, MODAL_SPRING, NAV_SPRING, REDUCED_FADE, REDUCED_INSTANT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -40,6 +52,10 @@ function getInitials(name?: string | null, email?: string | null) {
   return source.slice(0, 2).toUpperCase();
 }
 
+function unwrapOrgs(raw: Organization[] | Page<Organization>): Organization[] {
+  return Array.isArray(raw) ? raw : raw.items;
+}
+
 export function AppShell({ orgId, children }: { orgId: string; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -49,8 +65,13 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
   const { enabled: soundEnabled, toggleEnabled: toggleSound } = useSound();
   const isDark = theme === "dark";
 
-  const [orgs, setOrgs] = React.useState<Organization[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const initialOrgs = React.useMemo(() => {
+    const cached = peekCache<Organization[] | Page<Organization>>("/api/v1/organizations");
+    return cached ? unwrapOrgs(cached.data) : null;
+  }, []);
+
+  const [orgs, setOrgs] = React.useState<Organization[]>(initialOrgs ?? []);
+  const [loading, setLoading] = React.useState(initialOrgs === null);
   const [navOpen, setNavOpen] = React.useState(false);
   const [accountOpen, setAccountOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
@@ -63,11 +84,21 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
 
   React.useEffect(() => {
     const ctrl = new AbortController();
+    const unsub = subscribeCache<Organization[] | Page<Organization>>(
+      "/api/v1/organizations",
+      (raw) => {
+        setOrgs(unwrapOrgs(raw));
+        setLoading(false);
+      }
+    );
     listOrganizations(ctrl.signal)
       .then(setOrgs)
       .catch(() => undefined)
       .finally(() => !ctrl.signal.aborted && setLoading(false));
-    return () => ctrl.abort();
+    return () => {
+      ctrl.abort();
+      unsub();
+    };
   }, []);
 
   React.useEffect(() => {
@@ -103,6 +134,29 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
   }, [accountOpen]);
 
   const base = `/orgs/${orgId}`;
+  const prefetchNav = React.useCallback(
+    (label: string) => {
+      if (label === "Overview") {
+        void getOrganization(orgId).catch(() => undefined);
+        void getOrganizationAnalytics(orgId).catch(() => undefined);
+        void listOrgEvents(orgId, { limit: 100 }).catch(() => undefined);
+      } else if (label === "Events") {
+        void listOrgEvents(orgId, {}).catch(() => undefined);
+      } else if (label === "Members") {
+        void listMembers(orgId, {}).catch(() => undefined);
+      } else if (label === "Settings") {
+        void getOrganization(orgId).catch(() => undefined);
+      } else if (label === "Browse Events") {
+        void listPublicEvents({ upcoming: true, limit: 12 }).catch(() => undefined);
+      } else if (label === "Profile") {
+        void getProfile().catch(() => undefined);
+      } else if (label === "My Tickets") {
+        void listMyRegistrations({ limit: 25 }).catch(() => undefined);
+      }
+    },
+    [orgId]
+  );
+
   const nav = [
     { href: base, label: "Overview", icon: ViewGrid, exact: true },
     { href: `${base}/events`, label: "Events", icon: Calendar },
@@ -162,6 +216,8 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
                 key={item.label}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
+                onMouseEnter={() => prefetchNav(item.label)}
+                onFocus={() => prefetchNav(item.label)}
                 className={cn(
                   "relative flex h-[46px] items-center gap-3 rounded-[30px] px-4 text-[15px] transition-colors",
                   active
@@ -208,6 +264,8 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
                 key={item.label}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
+                onMouseEnter={() => prefetchNav(item.label)}
+                onFocus={() => prefetchNav(item.label)}
                 className={cn(
                   "flex items-center gap-2.5 rounded-[20px] py-2 pl-4 pr-3 text-[13px] transition-colors",
                   active

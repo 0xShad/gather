@@ -13,7 +13,8 @@ import {
   SoundHigh,
   SunLight,
 } from "iconoir-react";
-import { ApiError, getOrganization, type Organization } from "@/lib/api-client";
+import { ApiError, getOrganization, type Organization, type Page } from "@/lib/api-client";
+import { peekCache, subscribeCache } from "@/lib/client-cache";
 import {
   listOrganizationAuditLogs,
   updateOrganization,
@@ -72,21 +73,33 @@ function formatAuditTimestamp(iso: string): string {
   }).format(date);
 }
 
+function readCachedOrg(orgId: string): Organization | null {
+  const direct = peekCache<Organization>(`/api/v1/organizations/${encodeURIComponent(orgId)}`);
+  if (direct) return direct.data;
+  const list = peekCache<Organization[] | Page<Organization>>("/api/v1/organizations");
+  if (!list) return null;
+  const items = Array.isArray(list.data) ? list.data : list.data.items;
+  return items.find((o) => o.id === orgId) ?? null;
+}
+
 export default function OrganizationSettingsPage() {
   const { orgId } = useParams<{ orgId: string }>();
   const { theme, setTheme } = useTheme();
   const { enabled: soundEnabled } = useSound();
 
+  const orgKey = `/api/v1/organizations/${encodeURIComponent(orgId)}`;
+  const initialOrg = React.useMemo(() => readCachedOrg(orgId), [orgId]);
+
   const [tab, setTab] = React.useState<SettingsTab>("general");
 
   // Organization state (General tab)
-  const [org, setOrg] = React.useState<Organization | null>(null);
-  const [orgLoading, setOrgLoading] = React.useState(true);
+  const [org, setOrg] = React.useState<Organization | null>(initialOrg);
+  const [orgLoading, setOrgLoading] = React.useState(initialOrg === null);
   const [orgError, setOrgError] = React.useState<string | null>(null);
 
-  const [name, setName] = React.useState("");
-  const [slug, setSlug] = React.useState("");
-  const [description, setDescription] = React.useState("");
+  const [name, setName] = React.useState(initialOrg?.name ?? "");
+  const [slug, setSlug] = React.useState(initialOrg?.slug ?? "");
+  const [description, setDescription] = React.useState(initialOrg?.description ?? "");
   const [fieldErrors, setFieldErrors] = React.useState<{
     name?: string;
     slug?: string;
@@ -108,8 +121,27 @@ export default function OrganizationSettingsPage() {
   const [logsAttempt, setLogsAttempt] = React.useState(0);
 
   React.useEffect(() => {
+    const cached = readCachedOrg(orgId);
+    if (cached) {
+      setOrg(cached);
+      setName(cached.name);
+      setSlug(cached.slug);
+      setDescription(cached.description ?? "");
+      setOrgLoading(false);
+    } else {
+      setOrgLoading(true);
+    }
+
     const ctrl = new AbortController();
-    setOrgLoading(true);
+    const unsub = subscribeCache<Organization>(orgKey, (data) => {
+      setOrg(data);
+      setName(data.name);
+      setSlug(data.slug);
+      setDescription(data.description ?? "");
+      setOrgError(null);
+      setOrgLoading(false);
+    });
+
     getOrganization(orgId, ctrl.signal)
       .then((data) => {
         setOrg(data);
@@ -126,8 +158,11 @@ export default function OrganizationSettingsPage() {
       .finally(() => {
         if (!ctrl.signal.aborted) setOrgLoading(false);
       });
-    return () => ctrl.abort();
-  }, [orgId]);
+    return () => {
+      ctrl.abort();
+      unsub();
+    };
+  }, [orgId, orgKey]);
 
   React.useEffect(() => {
     const timer = window.setTimeout(() => {

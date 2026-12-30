@@ -1,8 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import { Calendar, Group, MapPin } from "iconoir-react";
 import { EventStatusBadge } from "@/components/events/event-status-badge";
 import { TimezoneDate } from "@/components/events/timezone-date";
-import type { EventItem } from "@/lib/events-client";
+import { getEvent, type EventItem } from "@/lib/events-client";
 
 interface EventCardProps {
   event: EventItem;
@@ -20,6 +22,12 @@ export function EventCard({ event, href, showStatus = false }: EventCardProps) {
   return (
     <Link
       href={href}
+      onMouseEnter={() => {
+        void getEvent(event.id).catch(() => undefined);
+      }}
+      onFocus={() => {
+        void getEvent(event.id).catch(() => undefined);
+      }}
       className="group block h-full rounded-[22px] bg-[var(--surface-subtle)] p-2 transition-colors hover:bg-[var(--surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
     >
       <div className="flex h-full flex-col justify-between gap-4 rounded-[18px] bg-[var(--surface-elevated)] px-5 py-[18px]">

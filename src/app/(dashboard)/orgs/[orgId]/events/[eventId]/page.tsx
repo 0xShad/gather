@@ -18,7 +18,7 @@ import { ActivityAreaChart } from "@/components/charts/activity-area-chart";
 import { AttendanceRadialCard } from "@/components/charts/attendance-radial-card";
 import { EventStatusBadge } from "@/components/events/event-status-badge";
 import { TimezoneDate } from "@/components/events/timezone-date";
-import { listMembers, type Member } from "@/lib/api-client";
+import { listMembers, type Member, type Page } from "@/lib/api-client";
 import {
   assignEventStaff,
   exportEventAttendeesCsv,
@@ -33,6 +33,7 @@ import {
   type RecentCheckInItem,
   type RegistrationStatus,
 } from "@/lib/attendance-client";
+import { peekCache, subscribeCache } from "@/lib/client-cache";
 import { getEvent, type EventItem } from "@/lib/events-client";
 import { revokeTicket } from "@/lib/tickets-client";
 
@@ -46,38 +47,108 @@ interface SseAttendanceSnapshot {
   updatedAt: string;
 }
 
+function unwrapEvent(raw: EventItem | { event: EventItem }): EventItem {
+  return raw && typeof raw === "object" && "event" in raw ? raw.event : raw;
+}
+
+function unwrapStaff(
+  raw: { staff: EventStaffMember[] } | EventStaffMember[] | Page<EventStaffMember>
+): EventStaffMember[] {
+  if (Array.isArray(raw)) return raw;
+  if ("staff" in raw) return raw.staff;
+  return raw.items;
+}
+
+function buildAttendeesKey(
+  eventId: string,
+  search: string,
+  status: RegistrationStatus | "",
+  checkedIn: boolean | undefined
+): string {
+  const base = `/api/v1/events/${encodeURIComponent(eventId)}/attendees`;
+  const params = new URLSearchParams();
+  params.set("limit", "25");
+  if (search.trim()) params.set("search", search.trim());
+  if (status) params.set("status", status);
+  if (checkedIn !== undefined) params.set("checkedIn", String(checkedIn));
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
 export default function OrganizerEventDashboardPage() {
   const params = useParams<{ orgId: string; eventId: string }>();
   const orgId = params.orgId;
   const eventId = params.eventId;
   const prefersReducedMotion = useReducedMotion();
 
-  const [event, setEvent] = React.useState<EventItem | null>(null);
-  const [eventLoading, setEventLoading] = React.useState(true);
+  const eventKey = `/api/v1/events/${encodeURIComponent(eventId)}`;
+  const summaryKey = `/api/v1/events/${encodeURIComponent(eventId)}/analytics/summary`;
+  const recentKey = `/api/v1/events/${encodeURIComponent(eventId)}/check-ins/recent?limit=10`;
+  const staffKey = `/api/v1/events/${encodeURIComponent(eventId)}/staff`;
+  const orgMembersKey = `/api/v1/organizations/${encodeURIComponent(orgId)}/members?limit=100`;
+
+  const [event, setEvent] = React.useState<EventItem | null>(() => {
+    const cached = peekCache<EventItem | { event: EventItem }>(eventKey);
+    return cached ? unwrapEvent(cached.data) : null;
+  });
+  const [eventLoading, setEventLoading] = React.useState(
+    () => peekCache<EventItem | { event: EventItem }>(eventKey) === null
+  );
   const [eventError, setEventError] = React.useState<string | null>(null);
 
-  const [summary, setSummary] = React.useState<EventAnalyticsSummary | null>(null);
-  const [summaryLoading, setSummaryLoading] = React.useState(true);
+  const [summary, setSummary] = React.useState<EventAnalyticsSummary | null>(
+    () => peekCache<EventAnalyticsSummary>(summaryKey)?.data ?? null
+  );
+  const [summaryLoading, setSummaryLoading] = React.useState(
+    () => peekCache<EventAnalyticsSummary>(summaryKey) === null
+  );
   const [summaryError, setSummaryError] = React.useState<string | null>(null);
 
-  const [recentCheckIns, setRecentCheckIns] = React.useState<RecentCheckInItem[]>([]);
-  const [recentLoading, setRecentLoading] = React.useState(true);
+  const [recentCheckIns, setRecentCheckIns] = React.useState<RecentCheckInItem[]>(
+    () => peekCache<Page<RecentCheckInItem>>(recentKey)?.data.items ?? []
+  );
+  const [recentLoading, setRecentLoading] = React.useState(
+    () => peekCache<Page<RecentCheckInItem>>(recentKey) === null
+  );
   const [recentRefreshing, setRecentRefreshing] = React.useState(false);
   const [recentError, setRecentError] = React.useState<string | null>(null);
-
-  const [attendees, setAttendees] = React.useState<EventAttendeeItem[]>([]);
-  const [attendeesCursor, setAttendeesCursor] = React.useState<string | null>(null);
-  const [attendeesLoading, setAttendeesLoading] = React.useState(true);
-  const [attendeesLoadingMore, setAttendeesLoadingMore] = React.useState(false);
-  const [attendeesError, setAttendeesError] = React.useState<string | null>(null);
 
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<RegistrationStatus | "">("");
   const [checkInFilter, setCheckInFilter] = React.useState<CheckInFilter>("ALL");
 
-  const [staff, setStaff] = React.useState<EventStaffMember[]>([]);
-  const [orgMembers, setOrgMembers] = React.useState<Member[]>([]);
-  const [staffLoading, setStaffLoading] = React.useState(true);
+  const checkedInQueryParam = React.useMemo(() => {
+    if (checkInFilter === "CHECKED_IN") return true;
+    if (checkInFilter === "NOT_CHECKED_IN") return false;
+    return undefined;
+  }, [checkInFilter]);
+
+  const attendeesKey = buildAttendeesKey(eventId, search, statusFilter, checkedInQueryParam);
+
+  const [attendees, setAttendees] = React.useState<EventAttendeeItem[]>(
+    () => peekCache<Page<EventAttendeeItem>>(attendeesKey)?.data.items ?? []
+  );
+  const [attendeesCursor, setAttendeesCursor] = React.useState<string | null>(
+    () => peekCache<Page<EventAttendeeItem>>(attendeesKey)?.data.nextCursor ?? null
+  );
+  const [attendeesLoading, setAttendeesLoading] = React.useState(
+    () => peekCache<Page<EventAttendeeItem>>(attendeesKey) === null
+  );
+  const [attendeesLoadingMore, setAttendeesLoadingMore] = React.useState(false);
+  const [attendeesError, setAttendeesError] = React.useState<string | null>(null);
+
+  const [staff, setStaff] = React.useState<EventStaffMember[]>(() => {
+    const cached = peekCache<
+      { staff: EventStaffMember[] } | EventStaffMember[] | Page<EventStaffMember>
+    >(staffKey);
+    return cached ? unwrapStaff(cached.data) : [];
+  });
+  const [orgMembers, setOrgMembers] = React.useState<Member[]>(
+    () => peekCache<Page<Member>>(orgMembersKey)?.data.items ?? []
+  );
+  const [staffLoading, setStaffLoading] = React.useState(
+    () => peekCache(staffKey) === null || peekCache(orgMembersKey) === null
+  );
   const [staffError, setStaffError] = React.useState<string | null>(null);
 
   const [liveUpdates, setLiveUpdates] = React.useState(true);
@@ -87,12 +158,6 @@ export default function OrganizerEventDashboardPage() {
   const [exporting, setExporting] = React.useState(false);
   const [toast, setToast] = React.useState<ToastMessage | null>(null);
   const [exportError, setExportError] = React.useState<string | null>(null);
-
-  const checkedInQueryParam = React.useMemo(() => {
-    if (checkInFilter === "CHECKED_IN") return true;
-    if (checkInFilter === "NOT_CHECKED_IN") return false;
-    return undefined;
-  }, [checkInFilter]);
 
   const fetchSummaryAndRecent = React.useCallback(
     async (isBackground = false) => {
@@ -125,7 +190,20 @@ export default function OrganizerEventDashboardPage() {
   React.useEffect(() => {
     const controller = new AbortController();
 
-    setEventLoading(true);
+    const cachedEvent = peekCache<EventItem | { event: EventItem }>(eventKey);
+    if (cachedEvent) {
+      setEvent(unwrapEvent(cachedEvent.data));
+      setEventLoading(false);
+    } else {
+      setEventLoading(true);
+    }
+
+    const unsubEvent = subscribeCache<EventItem | { event: EventItem }>(eventKey, (raw) => {
+      setEvent(unwrapEvent(raw));
+      setEventError(null);
+      setEventLoading(false);
+    });
+
     getEvent(eventId, controller.signal)
       .then((data) => {
         setEvent(data);
@@ -139,7 +217,29 @@ export default function OrganizerEventDashboardPage() {
         if (!controller.signal.aborted) setEventLoading(false);
       });
 
-    setStaffLoading(true);
+    const cachedStaff = peekCache<
+      { staff: EventStaffMember[] } | EventStaffMember[] | Page<EventStaffMember>
+    >(staffKey);
+    const cachedMembers = peekCache<Page<Member>>(orgMembersKey);
+    if (cachedStaff && cachedMembers) {
+      setStaff(unwrapStaff(cachedStaff.data));
+      setOrgMembers(cachedMembers.data.items);
+      setStaffLoading(false);
+    } else {
+      setStaffLoading(true);
+    }
+
+    const unsubStaff = subscribeCache<
+      { staff: EventStaffMember[] } | EventStaffMember[] | Page<EventStaffMember>
+    >(staffKey, (raw) => {
+      setStaff(unwrapStaff(raw));
+      setStaffError(null);
+    });
+    const unsubMembers = subscribeCache<Page<Member>>(orgMembersKey, (page) => {
+      setOrgMembers(page.items);
+      setStaffError(null);
+    });
+
     Promise.all([
       listEventStaff(eventId, controller.signal),
       listMembers(orgId, { limit: 100 }, controller.signal),
@@ -157,12 +257,33 @@ export default function OrganizerEventDashboardPage() {
         if (!controller.signal.aborted) setStaffLoading(false);
       });
 
-    return () => controller.abort();
-  }, [eventId, orgId]);
+    return () => {
+      controller.abort();
+      unsubEvent();
+      unsubStaff();
+      unsubMembers();
+    };
+  }, [eventId, orgId, eventKey, staffKey, orgMembersKey]);
 
   React.useEffect(() => {
+    const unsubSummary = subscribeCache<EventAnalyticsSummary>(summaryKey, (data) => {
+      setSummary(data);
+      setSummaryError(null);
+      setSummaryLoading(false);
+      lastSnapshotCheckedInRef.current = data.checkedInCount;
+    });
+    const unsubRecent = subscribeCache<Page<RecentCheckInItem>>(recentKey, (page) => {
+      setRecentCheckIns(page.items);
+      setRecentError(null);
+      setRecentLoading(false);
+    });
+
     void fetchSummaryAndRecent(false);
-  }, [fetchSummaryAndRecent]);
+    return () => {
+      unsubSummary();
+      unsubRecent();
+    };
+  }, [fetchSummaryAndRecent, summaryKey, recentKey]);
 
   React.useEffect(() => {
     if (!liveUpdates) {
@@ -260,8 +381,23 @@ export default function OrganizerEventDashboardPage() {
   }, [liveUpdates, sseFallbackPolling, fetchSummaryAndRecent]);
 
   React.useEffect(() => {
+    const cached = peekCache<Page<EventAttendeeItem>>(attendeesKey);
+    if (cached) {
+      setAttendees(cached.data.items);
+      setAttendeesCursor(cached.data.nextCursor);
+      setAttendeesLoading(false);
+    } else {
+      setAttendeesLoading(true);
+    }
+
     const controller = new AbortController();
-    setAttendeesLoading(true);
+    const unsub = subscribeCache<Page<EventAttendeeItem>>(attendeesKey, (page) => {
+      setAttendees(page.items);
+      setAttendeesCursor(page.nextCursor);
+      setAttendeesError(null);
+      setAttendeesLoading(false);
+    });
+
     listEventAttendees(
       eventId,
       {
@@ -285,8 +421,11 @@ export default function OrganizerEventDashboardPage() {
         if (!controller.signal.aborted) setAttendeesLoading(false);
       });
 
-    return () => controller.abort();
-  }, [eventId, search, statusFilter, checkedInQueryParam]);
+    return () => {
+      controller.abort();
+      unsub();
+    };
+  }, [eventId, search, statusFilter, checkedInQueryParam, attendeesKey]);
 
   async function handleLoadMoreAttendees() {
     if (!attendeesCursor || attendeesLoadingMore) return;

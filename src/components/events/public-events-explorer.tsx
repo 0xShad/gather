@@ -13,6 +13,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
 import { SiteFooter } from "@/components/layout/site-footer";
+import type { Page } from "@/lib/api-client";
+import { peekCache, subscribeCache } from "@/lib/client-cache";
 import { listPublicEvents, type EventItem } from "@/lib/events-client";
 
 export interface PublicEventsExplorerProps {
@@ -20,16 +22,37 @@ export interface PublicEventsExplorerProps {
   initialNextCursor?: string | null;
 }
 
+function buildPublicEventsKey(query: string, upcomingOnly: boolean): string {
+  const params = new URLSearchParams();
+  if (query) params.set("search", query);
+  params.set("upcomingOnly", String(upcomingOnly));
+  params.set("limit", "12");
+  return `/api/v1/public/events?${params.toString()}`;
+}
+
 export function PublicEventsExplorer({
   initialEvents,
   initialNextCursor = null,
 }: PublicEventsExplorerProps) {
-  const [events, setEvents] = React.useState<EventItem[]>(initialEvents ?? []);
-  const [cursor, setCursor] = React.useState<string | null>(initialNextCursor);
   const [searchInput, setSearchInput] = React.useState("");
   const [query, setQuery] = React.useState("");
   const [upcomingOnly, setUpcomingOnly] = React.useState(true);
-  const [loading, setLoading] = React.useState(initialEvents === undefined);
+  const publicEventsKey = buildPublicEventsKey(query, upcomingOnly);
+
+  const initialCached = React.useMemo(() => {
+    if (initialEvents !== undefined) return null;
+    return peekCache<Page<EventItem>>(publicEventsKey)?.data ?? null;
+  }, [initialEvents, publicEventsKey]);
+
+  const [events, setEvents] = React.useState<EventItem[]>(
+    initialEvents ?? initialCached?.items ?? []
+  );
+  const [cursor, setCursor] = React.useState<string | null>(
+    initialEvents !== undefined ? initialNextCursor : (initialCached?.nextCursor ?? null)
+  );
+  const [loading, setLoading] = React.useState(
+    initialEvents === undefined && initialCached === null
+  );
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [attempt, setAttempt] = React.useState(0);
@@ -41,8 +64,23 @@ export function PublicEventsExplorer({
       return;
     }
 
+    const cached = peekCache<Page<EventItem>>(publicEventsKey);
+    if (cached) {
+      setEvents(cached.data.items);
+      setCursor(cached.data.nextCursor);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
     const ctrl = new AbortController();
-    setLoading(true);
+    const unsub = subscribeCache<Page<EventItem>>(publicEventsKey, (page) => {
+      setEvents(page.items);
+      setCursor(page.nextCursor);
+      setError(null);
+      setLoading(false);
+    });
+
     listPublicEvents({ q: query || undefined, upcoming: upcomingOnly, limit: 12 }, ctrl.signal)
       .then((page) => {
         setEvents(page.items);
@@ -57,8 +95,11 @@ export function PublicEventsExplorer({
       .finally(() => {
         if (!ctrl.signal.aborted) setLoading(false);
       });
-    return () => ctrl.abort();
-  }, [query, upcomingOnly, attempt]);
+    return () => {
+      ctrl.abort();
+      unsub();
+    };
+  }, [query, upcomingOnly, publicEventsKey, attempt]);
 
   async function handleLoadMore() {
     if (!cursor) return;
