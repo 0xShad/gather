@@ -120,6 +120,31 @@ export function validateUpload(input: PutObjectInput): {
     ? input.body
     : Buffer.from(input.body.buffer, input.body.byteOffset, input.body.byteLength);
 
+  if (normalizedMime === "image/png") {
+    const isPng =
+      body.length >= 4 &&
+      body[0] === 0x89 &&
+      body[1] === 0x50 &&
+      body[2] === 0x4e &&
+      body[3] === 0x47;
+    if (!isPng) {
+      throw new StorageValidationError("File content does not match image/png signature.");
+    }
+  } else if (normalizedMime === "image/jpeg") {
+    const isJpeg = body.length >= 3 && body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff;
+    if (!isJpeg) {
+      throw new StorageValidationError("File content does not match image/jpeg signature.");
+    }
+  } else if (normalizedMime === "image/webp") {
+    const isWebp =
+      body.length >= 12 &&
+      body.subarray(0, 4).toString("ascii") === "RIFF" &&
+      body.subarray(8, 12).toString("ascii") === "WEBP";
+    if (!isWebp) {
+      throw new StorageValidationError("File content does not match image/webp signature.");
+    }
+  }
+
   return {
     key,
     contentType: normalizedMime as AllowedStorageMimeType,
@@ -363,6 +388,12 @@ export function getStorageProvider(): StorageProvider {
       bucketName: env.R2_BUCKET_NAME,
       publicBaseUrl: env.R2_PUBLIC_BASE_URL,
     });
+  }
+
+  if (process.env.VERCEL) {
+    throw new StorageError(
+      "R2 storage credentials (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME) are required on Vercel."
+    );
   }
 
   return new LocalFilesystemStorageProvider();

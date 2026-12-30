@@ -21,6 +21,7 @@ export const RATE_LIMIT_POLICIES = {
   ticketVerify: { limit: 60, windowMs: 60_000 },
   checkIn: { limit: 120, windowMs: 60_000 },
   export: { limit: 10, windowMs: 60_000 },
+  upload: { limit: 20, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitPolicy>;
 
 export type RateLimitPolicyName = keyof typeof RATE_LIMIT_POLICIES;
@@ -101,6 +102,14 @@ export function resetRateLimitStore(): void {
 }
 
 export function getClientIdentifier(request: Request): string {
+  const vercelForwardedFor = request.headers.get("x-vercel-forwarded-for");
+  if (vercelForwardedFor) {
+    const firstIp = vercelForwardedFor.split(",")[0]?.trim();
+    if (firstIp) {
+      return firstIp;
+    }
+  }
+
   const forwardedFor = request.headers.get("x-forwarded-for");
   if (forwardedFor) {
     const firstIp = forwardedFor.split(",")[0]?.trim();
@@ -136,7 +145,9 @@ export async function checkRateLimit(
 ): Promise<RateLimitCheckResult> {
   const policy = RATE_LIMIT_POLICIES[policyName];
 
-  if (process.env.DISABLE_RATE_LIMIT === "true") {
+  const isProductionOrVercel = process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+
+  if (!isProductionOrVercel && process.env.DISABLE_RATE_LIMIT === "true") {
     const resetSeconds = Math.ceil((Date.now() + policy.windowMs) / 1000);
     return {
       allowed: true,
