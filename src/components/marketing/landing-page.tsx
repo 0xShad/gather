@@ -16,7 +16,11 @@ import { EventCard } from "@/components/events/event-card";
 import { PublicHeader } from "@/components/layout/public-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { Cloudscape } from "@/components/marketing/cloudscape";
-import { LiveMultiCursor } from "@/components/marketing/live-multi-cursor";
+import {
+  CollaborativeHeadline,
+  CtaCursor,
+  type CollaboratorTarget,
+} from "@/components/marketing/live-multi-cursor";
 import { ScrollTextReveal } from "@/components/marketing/scroll-text-reveal";
 import { ShineCard } from "@/components/marketing/shine-card";
 import { useTheme } from "@/components/theme/theme-provider";
@@ -68,7 +72,55 @@ export interface LandingPageProps {
   initialEvents?: EventItem[];
 }
 
-const HERO_HEADLINE_WORDS = "Run every event from invite to door scan.".split(" ");
+const HERO_COLLABORATORS: readonly CollaboratorTarget[] = [
+  {
+    id: "shadrack",
+    label: "Shadrack",
+    color: "#ea580c",
+    word: "event",
+    annotationStyle: "selection-box",
+    comment: "Live",
+    tiltDeg: -2.2,
+    delayMs: 550,
+    holdMs: 2600,
+    flightDurationMs: 740,
+    flightArc: { x: 28, y: -32 },
+    restOffset: { x: -120, y: -56 },
+  },
+  {
+    id: "dex",
+    label: "Dex",
+    color: "#4f46e5",
+    word: "invite",
+    annotationStyle: "underline",
+    delayMs: 1900,
+    holdMs: 2600,
+    flightDurationMs: 680,
+    flightArc: { x: -32, y: -26 },
+    restOffset: { x: 110, y: -58 },
+  },
+  {
+    id: "dog",
+    label: "Dog",
+    color: "#059669",
+    word: "scan",
+    annotationStyle: "ring",
+    comment: "<150ms",
+    delayMs: 3400,
+    holdMs: 2600,
+    flightDurationMs: 760,
+    flightArc: { x: 22, y: 26 },
+    restOffset: { x: -60, y: 52 },
+  },
+] as const;
+
+const HERO_CURSOR_MOTION = {
+  staggerMs: 1350,
+  flightDurationMs: 720,
+  holdMs: 2600,
+  loop: true,
+  loopDelayMs: 1400,
+} as const;
 
 const FAQ_ITEMS = [
   {
@@ -143,8 +195,8 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
           className="relative -mt-20 flex min-h-[82svh] flex-col justify-center overflow-hidden pt-28 pb-16 sm:pt-32 sm:pb-20"
         >
           <Cloudscape
-            colorBottom={theme === "dark" ? "#1e1b4b" : "#dbeafe"}
-            colorMid={theme === "dark" ? "#141824" : "#eff6ff"}
+            colorBottom={theme === "dark" ? "#312e81" : "#93c5fd"}
+            colorMid={theme === "dark" ? "#18192c" : "#dbeafe"}
             colorTop={theme === "dark" ? "#0b0c0e" : "#fafafa"}
             speed={0.45}
             className="pointer-events-none absolute inset-0"
@@ -153,7 +205,7 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
           {/* Contrast scrim for >= 12:1 legibility in both light and dark modes */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(250,250,250,0.74)_0%,rgba(250,250,250,0.42)_55%,transparent_100%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(11,12,14,0.72)_0%,rgba(11,12,14,0.38)_55%,transparent_100%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(250,250,250,0.62)_0%,rgba(250,250,250,0.28)_55%,transparent_100%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(11,12,14,0.62)_0%,rgba(11,12,14,0.28)_55%,transparent_100%)]"
           />
 
           {/* Smooth bottom edge fade into --surface-canvas */}
@@ -168,39 +220,12 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
             transition={prefersReducedMotion ? REDUCED_FADE : HERO_SPRING}
             className="relative z-20 mx-auto max-w-4xl px-4 text-center sm:px-6"
           >
-            <div className="relative mx-auto inline-block max-w-full">
-              <LiveMultiCursor />
-
-              <h1 className="text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.25rem]">
-                {HERO_HEADLINE_WORDS.map((word, index) => (
-                  <span
-                    key={`${word}-${index}`}
-                    className="mr-[0.22em] inline-block overflow-hidden pb-[0.06em] align-bottom last:mr-0"
-                  >
-                    <motion.span
-                      className="inline-block"
-                      initial={
-                        prefersReducedMotion
-                          ? { opacity: 0 }
-                          : { opacity: 0, y: 22, filter: "blur(6px)" }
-                      }
-                      animate={
-                        prefersReducedMotion
-                          ? { opacity: 1 }
-                          : { opacity: 1, y: 0, filter: "blur(0px)" }
-                      }
-                      transition={
-                        prefersReducedMotion
-                          ? REDUCED_FADE
-                          : { ...HERO_SPRING, delay: index * 0.045 }
-                      }
-                    >
-                      {word}
-                    </motion.span>
-                  </span>
-                ))}
-              </h1>
-            </div>
+            <CollaborativeHeadline
+              text="Run every event from invite to door scan."
+              targets={HERO_COLLABORATORS}
+              motionConfig={HERO_CURSOR_MOTION}
+              className="text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.25rem]"
+            />
 
             <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed font-medium text-[var(--ink-secondary)] sm:text-lg">
               Multi-organization event management with encrypted QR passes, exact capacity locks,
@@ -208,17 +233,20 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href="/signup"
-                className={buttonClasses(
-                  "primary",
-                  "lg",
-                  "h-12 rounded-full px-7 text-sm sm:h-13 sm:text-base"
-                )}
-              >
-                <span>Get started free</span>
-                <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-              </Link>
+              <div className="relative inline-flex">
+                <Link
+                  href="/signup"
+                  className={buttonClasses(
+                    "primary",
+                    "lg",
+                    "h-12 rounded-full px-7 text-sm sm:h-13 sm:text-base"
+                  )}
+                >
+                  <span>Get started free</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                </Link>
+                <CtaCursor />
+              </div>
               <Link
                 href="/events"
                 className={buttonClasses(

@@ -22,10 +22,17 @@ const VARIANT_CLASSES: Record<ShineCardVariant, string> = {
 };
 
 const BEAM_CLASSES: Record<ShineCardVariant, string> = {
-  elevated: "via-white/45 dark:via-white/10",
-  subtle: "via-white/50 dark:via-white/10",
-  orange: "via-white/25",
-  indigo: "via-white/18",
+  elevated: "via-white/55 dark:via-white/14",
+  subtle: "via-white/60 dark:via-white/14",
+  orange: "via-white/30",
+  indigo: "via-white/22",
+};
+
+const AMBIENT_SHIMMER_CLASSES: Record<ShineCardVariant, string> = {
+  elevated: "via-white/30 dark:via-white/[0.07]",
+  subtle: "via-white/35 dark:via-white/[0.08]",
+  orange: "via-white/18",
+  indigo: "via-white/14",
 };
 
 export function ShineCard({
@@ -59,10 +66,33 @@ export function ShineCard({
       {/* Top-edge specular luminosity */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-6 top-0 z-20 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-100"
+        className="pointer-events-none absolute inset-x-6 top-0 z-20 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent opacity-70 transition-opacity duration-300 group-hover:opacity-100"
       />
 
-      {/* Angled light-beam shine sweep */}
+      {/* Ambient continuous shimmering light */}
+      {!prefersReducedMotion ? (
+        <motion.div
+          aria-hidden="true"
+          initial={{ x: "-140%" }}
+          animate={{ x: "180%" }}
+          transition={{
+            duration: 3.2,
+            repeat: Infinity,
+            repeatDelay: 4.5,
+            ease: [0.22, 1, 0.36, 1],
+          }}
+          className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+        >
+          <div
+            className={cn(
+              "h-full w-1/3 -skew-x-12 bg-gradient-to-r from-transparent to-transparent",
+              AMBIENT_SHIMMER_CLASSES[variant]
+            )}
+          />
+        </motion.div>
+      ) : null}
+
+      {/* Angled hover light-beam shine sweep */}
       {!prefersReducedMotion ? (
         <motion.div
           aria-hidden="true"

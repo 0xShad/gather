@@ -1,46 +1,69 @@
 "use client";
 
+import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
 
-interface CursorSpec {
+export type AnnotationStyle =
+  "selection-box" | "underline" | "ring" | "highlight" | "strike" | "comment";
+
+export interface CursorMotionConfig {
+  /** Base stagger between consecutive cursors when `delayMs` is not specified (ms). */
+  staggerMs?: number;
+  /** Default flight duration between resting position and target word (ms). */
+  flightDurationMs?: number;
+  /** Default hold duration on the targeted word (ms). */
+  holdMs?: number;
+  /** Whether the cursor sequence loops continuously. */
+  loop?: boolean;
+  /** Pause after all cursors finish before starting the next loop (ms). */
+  loopDelayMs?: number;
+}
+
+export interface CollaboratorTarget {
   id: string;
   label: string;
   color: string;
-  positionClassName: string;
-  xPath: number[];
-  yPath: number[];
-  duration: number;
+  /** Case-insensitive word to target in the headline (punctuation-stripped match). */
+  word: string;
+  annotationStyle: AnnotationStyle;
+  /** Optional comment pill shown alongside the cursor when active. */
+  comment?: string;
+  /** Tilt angle in degrees for tilted selection reactions. */
+  tiltDeg?: number;
+  /** Optional override for stagger delay before this collaborator activates (ms). */
+  delayMs?: number;
+  /** Optional override for how long the collaborator holds the selection (ms). */
+  holdMs?: number;
+  /** Optional override for flight duration to the target word (ms). */
+  flightDurationMs?: number;
+  /** Curved midpoint arc offset (px) for the flight path from rest to target. */
+  flightArc?: { x: number; y: number };
+  /** Resting offset (px) relative to the target word when idle. */
+  restOffset: { x: number; y: number };
 }
 
-const CURSORS: readonly CursorSpec[] = [
-  {
-    id: "shadrack",
-    label: "Shadrack",
-    color: "#ea580c",
-    positionClassName: "-top-7 -left-4 sm:-left-10",
-    xPath: [0, 72, 124, 38, 0],
-    yPath: [0, -10, 14, 6, 0],
-    duration: 6.8,
-  },
-  {
-    id: "dex",
-    label: "Dex",
-    color: "#4f46e5",
-    positionClassName: "-top-6 -right-2 sm:-right-10",
-    xPath: [0, -68, -112, -30, 0],
-    yPath: [0, 16, -8, 12, 0],
-    duration: 7.6,
-  },
-  {
-    id: "dog",
-    label: "Dog",
-    color: "#059669",
-    positionClassName: "-bottom-6 left-[28%] sm:left-[34%]",
-    xPath: [0, 84, 24, -56, 0],
-    yPath: [0, -12, 8, -6, 0],
-    duration: 7.2,
-  },
-] as const;
+interface WordRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const ELASTIC_POP_SPRING = {
+  type: "spring" as const,
+  stiffness: 420,
+  damping: 18,
+  mass: 0.65,
+};
+
+const HERO_WORD_SPRING = {
+  type: "spring" as const,
+  stiffness: 260,
+  damping: 26,
+  mass: 0.9,
+};
+
+const REDUCED_FADE = { duration: 0.16 };
 
 function CursorPointerSvg({ color }: { color: string }) {
   return (
@@ -64,50 +87,464 @@ function CursorPointerSvg({ color }: { color: string }) {
   );
 }
 
-export function LiveMultiCursor() {
+function normalizeWord(word: string): string {
+  return word.replace(/[.,!?;:]+$/g, "").toLowerCase();
+}
+
+export interface CollaborativeHeadlineProps {
+  text: string;
+  targets: readonly CollaboratorTarget[];
+  motionConfig?: CursorMotionConfig;
+  className?: string;
+}
+
+export function CollaborativeHeadline({
+  text,
+  targets,
+  motionConfig,
+  className,
+}: CollaborativeHeadlineProps) {
   const prefersReducedMotion = useReducedMotion();
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const wordRefs = React.useRef<Record<string, HTMLSpanElement | null>>({});
+  const [rects, setRects] = React.useState<Record<string, WordRect>>({});
+  const [activeIds, setActiveIds] = React.useState<Record<string, boolean>>({});
+  const [replayNonce, setReplayNonce] = React.useState(0);
+
+  const staggerMs = motionConfig?.staggerMs ?? 1350;
+  const defaultFlightDurationMs = motionConfig?.flightDurationMs ?? 720;
+  const defaultHoldMs = motionConfig?.holdMs ?? 2400;
+  const loop = motionConfig?.loop ?? true;
+  const loopDelayMs = motionConfig?.loopDelayMs ?? 1400;
+
+  const words = React.useMemo(() => text.trim().split(/\s+/).filter(Boolean), [text]);
+
+  // Map each target id to the first matching word index
+  const targetWordIndexMap = React.useMemo(() => {
+    const map = new Map<number, CollaboratorTarget>();
+    const usedIndices = new Set<number>();
+
+    for (const target of targets) {
+      const normalizedTarget = normalizeWord(target.word);
+      const idx = words.findIndex(
+        (w, i) => !usedIndices.has(i) && normalizeWord(w) === normalizedTarget
+      );
+      if (idx !== -1) {
+        usedIndices.add(idx);
+        map.set(idx, target);
+      }
+    }
+    return map;
+  }, [targets, words]);
+
+  const measureRects = React.useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const next: Record<string, WordRect> = {};
+    for (const target of targets) {
+      const el = wordRefs.current[target.id];
+      if (!el) continue;
+      next[target.id] = {
+        x: el.offsetLeft,
+        y: el.offsetTop,
+        width: el.offsetWidth,
+        height: el.offsetHeight,
+      };
+    }
+    setRects(next);
+  }, [targets]);
+
+  React.useEffect(() => {
+    measureRects();
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver(() => measureRects());
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [measureRects]);
+
+  // Staggered, customizable, looping collaborator timeline
+  React.useEffect(() => {
+    if (prefersReducedMotion) {
+      setActiveIds({});
+      return;
+    }
+
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const intervals: ReturnType<typeof setInterval>[] = [];
+
+    let maxEndMs = 0;
+    const schedule = targets.map((target, index) => {
+      const delayMs = target.delayMs ?? 500 + index * staggerMs;
+      const holdMs = target.holdMs ?? defaultHoldMs;
+      const flightMs = target.flightDurationMs ?? defaultFlightDurationMs;
+      const endMs = delayMs + flightMs + holdMs;
+      if (endMs > maxEndMs) {
+        maxEndMs = endMs;
+      }
+      return { id: target.id, delayMs, endMs };
+    });
+
+    const cycleMs = Math.max(maxEndMs + loopDelayMs, 2400);
+
+    const runCycle = () => {
+      for (const item of schedule) {
+        const startTimer = setTimeout(() => {
+          setActiveIds((prev) => ({ ...prev, [item.id]: true }));
+        }, item.delayMs);
+
+        const endTimer = setTimeout(() => {
+          setActiveIds((prev) => ({ ...prev, [item.id]: false }));
+        }, item.endMs);
+
+        timers.push(startTimer, endTimer);
+      }
+    };
+
+    runCycle();
+    if (loop) {
+      const loopInterval = setInterval(runCycle, cycleMs);
+      intervals.push(loopInterval);
+    }
+
+    return () => {
+      timers.forEach(clearTimeout);
+      intervals.forEach(clearInterval);
+    };
+  }, [
+    prefersReducedMotion,
+    targets,
+    staggerMs,
+    defaultFlightDurationMs,
+    defaultHoldMs,
+    loop,
+    loopDelayMs,
+    replayNonce,
+  ]);
 
   return (
     <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-30 hidden select-none sm:block"
+      ref={containerRef}
+      onClick={() => {
+        if (!prefersReducedMotion) {
+          setActiveIds({});
+          setReplayNonce((n) => n + 1);
+        }
+      }}
+      className="relative mx-auto inline-block max-w-full cursor-pointer"
+      title={prefersReducedMotion ? undefined : "Click to replay collaborator annotations"}
     >
-      {CURSORS.map((cursor) => (
-        <motion.div
-          key={cursor.id}
-          className={`absolute ${cursor.positionClassName}`}
-          initial={{ x: 0, y: 0 }}
-          animate={
-            prefersReducedMotion
-              ? { x: 0, y: 0 }
-              : {
-                  x: cursor.xPath,
-                  y: cursor.yPath,
-                }
-          }
-          transition={
-            prefersReducedMotion
-              ? undefined
-              : {
-                  duration: cursor.duration,
-                  times: [0, 0.25, 0.55, 0.8, 1],
-                  repeat: Infinity,
-                  repeatType: "loop",
-                  ease: "easeInOut",
-                }
-          }
-        >
-          <div className="relative">
-            <CursorPointerSvg color={cursor.color} />
+      <h1 className={className}>
+        {words.map((word, index) => {
+          const target = targetWordIndexMap.get(index);
+          const isActive = target ? Boolean(activeIds[target.id]) : false;
+          const tilt = target?.tiltDeg ?? (target?.annotationStyle === "selection-box" ? -2 : 0);
+
+          return (
             <span
-              style={{ backgroundColor: cursor.color }}
-              className="ml-3.5 -mt-1 inline-block rounded-full px-2.5 py-0.5 text-[11px] leading-tight font-semibold tracking-[-0.01em] text-white shadow-[0_4px_12px_rgba(0,0,0,0.16)]"
+              key={`${word}-${index}`}
+              ref={(el) => {
+                if (target) {
+                  wordRefs.current[target.id] = el;
+                }
+              }}
+              className="relative mr-[0.22em] inline-block pb-[0.08em] align-bottom last:mr-0"
             >
-              {cursor.label}
+              {/* Annotation layer behind/around the targeted word */}
+              {target && !prefersReducedMotion ? (
+                <WordAnnotation target={target} isActive={isActive} tilt={tilt} />
+              ) : null}
+
+              <span className="inline-block overflow-hidden">
+                <motion.span
+                  className="relative z-10 inline-block"
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: 22, filter: "blur(6px)" }
+                  }
+                  animate={
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : {
+                          opacity: 1,
+                          y: 0,
+                          filter: "blur(0px)",
+                          scale: isActive ? 1.055 : 1,
+                          rotate: isActive ? tilt * 0.5 : 0,
+                          color: isActive ? target?.color : undefined,
+                        }
+                  }
+                  transition={
+                    isActive
+                      ? ELASTIC_POP_SPRING
+                      : prefersReducedMotion
+                        ? REDUCED_FADE
+                        : { ...HERO_WORD_SPRING, delay: index * 0.045 }
+                  }
+                >
+                  {word}
+                </motion.span>
+              </span>
             </span>
-          </div>
-        </motion.div>
-      ))}
+          );
+        })}
+      </h1>
+
+      {/* Flying Collaborator Cursors with Curved Flight Paths */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-30 hidden select-none sm:block"
+      >
+        {targets.map((target) => {
+          const rect = rects[target.id];
+          if (!rect) return null;
+
+          const isActive = Boolean(activeIds[target.id]);
+          const targetX = rect.x + rect.width - 4;
+          const targetY = rect.y + rect.height - 6;
+          const restX = rect.x + rect.width * 0.5 + target.restOffset.x;
+          const restY = rect.y + rect.height * 0.5 + target.restOffset.y;
+
+          const arc = target.flightArc ?? { x: 24, y: -26 };
+          const midX = (restX + targetX) / 2 + arc.x;
+          const midY = (restY + targetY) / 2 + arc.y;
+          const flightDurationSec = (target.flightDurationMs ?? defaultFlightDurationMs) / 1000;
+
+          return (
+            <motion.div
+              key={target.id}
+              className="absolute top-0 left-0"
+              initial={{ x: restX, y: restY, opacity: 0 }}
+              animate={
+                prefersReducedMotion
+                  ? { x: restX, y: restY, opacity: 0.9 }
+                  : isActive
+                    ? {
+                        x: [restX, midX, targetX],
+                        y: [restY, midY, targetY],
+                        opacity: 1,
+                        scale: [0.96, 1.03, 1.04],
+                      }
+                    : {
+                        x: [targetX, midX, restX],
+                        y: [targetY, midY, restY],
+                        opacity: 1,
+                        scale: 0.96,
+                      }
+              }
+              transition={
+                prefersReducedMotion
+                  ? REDUCED_FADE
+                  : {
+                      duration: flightDurationSec,
+                      times: [0, 0.48, 1],
+                      ease: [0.22, 1, 0.36, 1],
+                    }
+              }
+            >
+              <div className="relative">
+                <CursorPointerSvg color={target.color} />
+                <div className="ml-3.5 -mt-1 flex items-center gap-1.5">
+                  <span
+                    style={{ backgroundColor: target.color }}
+                    className="inline-block rounded-full px-2.5 py-0.5 text-[11px] leading-tight font-semibold tracking-[-0.01em] text-white shadow-[0_4px_12px_rgba(0,0,0,0.16)]"
+                  >
+                    {target.label}
+                  </span>
+                  {target.comment && isActive ? (
+                    <motion.span
+                      initial={{ opacity: 0, scale: 0.85, x: -4 }}
+                      animate={{ opacity: 1, scale: 1, x: 0 }}
+                      exit={{ opacity: 0, scale: 0.85 }}
+                      transition={ELASTIC_POP_SPRING}
+                      style={{ borderColor: target.color }}
+                      className="inline-block rounded-full border bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] leading-tight font-medium text-[var(--ink-primary)] shadow-sm"
+                    >
+                      {target.comment}
+                    </motion.span>
+                  ) : null}
+                </div>
+              </div>
+            </motion.div>
+          );
+        })}
+      </div>
     </div>
+  );
+}
+
+function WordAnnotation({
+  target,
+  isActive,
+  tilt,
+}: {
+  target: CollaboratorTarget;
+  isActive: boolean;
+  tilt: number;
+}) {
+  if (target.annotationStyle === "selection-box") {
+    return (
+      <motion.span
+        aria-hidden="true"
+        initial={false}
+        animate={{
+          opacity: isActive ? 1 : 0,
+          scale: isActive ? 1 : 0.9,
+          rotate: isActive ? tilt : 0,
+        }}
+        transition={ELASTIC_POP_SPRING}
+        style={{
+          borderColor: target.color,
+          backgroundColor: `${target.color}18`,
+        }}
+        className="pointer-events-none absolute -inset-x-2 -inset-y-1 z-0 rounded-lg border-2"
+      >
+        <span
+          style={{ backgroundColor: target.color }}
+          className="absolute -top-1 -left-1 h-2 w-2 rounded-[2px]"
+        />
+        <span
+          style={{ backgroundColor: target.color }}
+          className="absolute -right-1 -bottom-1 h-2 w-2 rounded-[2px]"
+        />
+      </motion.span>
+    );
+  }
+
+  if (target.annotationStyle === "underline") {
+    return (
+      <motion.span
+        aria-hidden="true"
+        initial={false}
+        animate={{
+          scaleX: isActive ? 1 : 0,
+          opacity: isActive ? 1 : 0,
+        }}
+        transition={ELASTIC_POP_SPRING}
+        style={{ backgroundColor: target.color, originX: 0 }}
+        className="pointer-events-none absolute right-0 -bottom-0.5 left-0 z-0 h-[3.5px] rounded-full"
+      />
+    );
+  }
+
+  if (target.annotationStyle === "ring") {
+    return (
+      <motion.span
+        aria-hidden="true"
+        initial={false}
+        animate={{
+          opacity: isActive ? 1 : 0,
+          scale: isActive ? 1 : 0.88,
+          rotate: isActive ? 1.5 : 0,
+        }}
+        transition={ELASTIC_POP_SPRING}
+        style={{
+          borderColor: target.color,
+          backgroundColor: `${target.color}14`,
+        }}
+        className="pointer-events-none absolute -inset-x-2.5 -inset-y-1 z-0 rounded-full border-2"
+      />
+    );
+  }
+
+  if (target.annotationStyle === "highlight") {
+    return (
+      <motion.span
+        aria-hidden="true"
+        initial={false}
+        animate={{
+          scaleX: isActive ? 1 : 0,
+          opacity: isActive ? 1 : 0,
+        }}
+        transition={ELASTIC_POP_SPRING}
+        style={{ backgroundColor: `${target.color}28`, originX: 0 }}
+        className="pointer-events-none absolute -inset-x-1.5 inset-y-0.5 z-0 rounded-md"
+      />
+    );
+  }
+
+  if (target.annotationStyle === "strike") {
+    return (
+      <motion.span
+        aria-hidden="true"
+        initial={false}
+        animate={{
+          scaleX: isActive ? 1 : 0,
+          opacity: isActive ? 1 : 0,
+        }}
+        transition={ELASTIC_POP_SPRING}
+        style={{ backgroundColor: target.color, originX: 0 }}
+        className="pointer-events-none absolute top-1/2 right-0 left-0 z-20 h-[3px] -translate-y-1/2 rounded-full"
+      />
+    );
+  }
+
+  return null;
+}
+
+export interface CtaCursorProps {
+  label?: string;
+  comment?: string;
+  color?: string;
+}
+
+export function CtaCursor({
+  label = "Alex",
+  comment = "Start here",
+  color = "#e11d48",
+}: CtaCursorProps) {
+  const prefersReducedMotion = useReducedMotion();
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      className="pointer-events-none absolute -right-5 -bottom-7 z-30 hidden select-none sm:block"
+      initial={prefersReducedMotion ? { opacity: 0.92, x: 0, y: 0 } : { opacity: 0, x: 56, y: 38 }}
+      animate={
+        prefersReducedMotion
+          ? { opacity: 0.92, x: 0, y: 0 }
+          : {
+              opacity: [0, 1, 1, 1, 1],
+              x: [56, 22, 0, -4, 0],
+              y: [38, 10, 0, -3, 0],
+              scale: [0.95, 1.02, 1, 0.94, 1],
+            }
+      }
+      transition={
+        prefersReducedMotion
+          ? REDUCED_FADE
+          : {
+              duration: 5.2,
+              times: [0, 0.16, 0.32, 0.52, 1],
+              delay: 1.2,
+              repeat: Infinity,
+              repeatDelay: 1.8,
+              ease: [0.22, 1, 0.36, 1],
+            }
+      }
+    >
+      <div className="relative">
+        <CursorPointerSvg color={color} />
+        <div className="ml-3.5 -mt-1 flex items-center gap-1.5 whitespace-nowrap">
+          <span
+            style={{ backgroundColor: color }}
+            className="inline-block rounded-full px-2.5 py-0.5 text-[11px] leading-tight font-semibold tracking-[-0.01em] text-white shadow-[0_4px_12px_rgba(0,0,0,0.16)]"
+          >
+            {label}
+          </span>
+          {comment ? (
+            <span
+              style={{ borderColor: color }}
+              className="inline-block rounded-full border bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] leading-tight font-medium text-[var(--ink-primary)] shadow-sm"
+            >
+              {comment}
+            </span>
+          ) : null}
+        </div>
+      </div>
+    </motion.div>
   );
 }
