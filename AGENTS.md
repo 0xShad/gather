@@ -8,6 +8,7 @@ Gather is a multi-tenant event management, QR ticketing, and attendance SaaS bui
 
 Source of truth documentation lives in `docs/`:
 
+- `docs/UIDesign.md` — **Shadrack Design System (TOP UI/UX AUTHORITY)**: governs all UI, UX, typography, color tokens, radii, iconography (`iconoir-react`), motion (`motion/react`), tactile press physics, and audio (`cuelume`), superseding any conflicting styling notes in `docs/08_UI_UX_GUIDELINES.md`
 - `docs/00_MASTER_AI_PROMPT.md` — Vision, architecture, workflow rules
 - `docs/01_PRODUCT_REQUIREMENTS.md` — Scope, roles, user journeys, MVP boundaries
 - `docs/02_SYSTEM_ARCHITECTURE.md` — Logical architecture & module boundaries
@@ -21,10 +22,11 @@ Source of truth documentation lives in `docs/`:
 
 ## 2. Hard Architecture Rules
 
-1. **Strict Modular Monolith Boundaries:**
+1. **Strict Modular Monolith Boundaries & UI Design Authority:**
    - React components and App Router pages (`src/app/**`, `src/components/**`) MUST NEVER import Prisma or query the database directly.
    - All business logic, DB access, transactions, and RBAC enforcement live in `src/server/modules/*`.
    - `/api/v1/*` Route Handlers are thin HTTP adapters: parse/validate input with Zod, resolve auth/session context, call a module service, and return a standardized JSON envelope.
+   - `docs/UIDesign.md` (Shadrack Design System) is the **top authority** for all UI, UX, typography, semantic CSS tokens, `iconoir-react` iconography, `motion/react` spring choreography, Two-Tier Precision Press physics, and `cuelume` UI audio — superseding any conflicting styling notes in `docs/08_UI_UX_GUIDELINES.md`.
 2. **Database & Concurrency (Neon PostgreSQL + Prisma):**
    - PostgreSQL is the single source of truth for registrations, tickets, and check-ins.
    - Never rely on frontend checks for capacity or duplicate prevention; enforce with DB transactions, row locks/atomic counters, and unique constraints (`UNIQUE(event_id, attendee_user_id)`, `UNIQUE(ticket_id)` on `check_ins`).
