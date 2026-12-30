@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api-client";
 import {
+  cancelRegistration,
   checkInTicket,
   classifyCheckInError,
   getRegistrationTicket,
   listMyRegistrations,
   listRecentCheckIns,
   registerForEvent,
+  revokeTicket,
 } from "@/lib/tickets-client";
 
 function mockFetch(status: number, body: unknown) {
@@ -189,5 +191,50 @@ describe("tickets-client", () => {
     ).toBe("NETWORK_ERROR");
 
     expect(classifyCheckInError(new Error("Connection reset")).outcome).toBe("NETWORK_ERROR");
+  });
+
+  it("revokes a ticket via POST", async () => {
+    const fn = mockFetch(200, {
+      ok: true,
+      requestId: "r6",
+      data: {
+        ticket: {
+          id: "t-1",
+          registrationId: "reg-1",
+          status: "REVOKED",
+          issuedAt: "2026-05-01T10:00:00.000Z",
+          expiresAt: null,
+        },
+      },
+    });
+
+    const res = await revokeTicket("t 1");
+    expect(res.ticket.status).toBe("REVOKED");
+    expect(fn.mock.calls[0]![0]).toBe("/api/v1/tickets/t%201/revoke");
+    expect(fn.mock.calls[0]![1].method).toBe("POST");
+  });
+
+  it("cancels a registration via DELETE", async () => {
+    const fn = mockFetch(200, {
+      ok: true,
+      requestId: "r7",
+      data: {
+        registration: {
+          id: "reg-1",
+          eventId: "ev-1",
+          status: "CANCELED",
+        },
+        ticket: {
+          id: "t-1",
+          status: "REVOKED",
+        },
+      },
+    });
+
+    const res = await cancelRegistration("reg 1");
+    expect(res.registration.status).toBe("CANCELED");
+    expect(res.ticket?.status).toBe("REVOKED");
+    expect(fn.mock.calls[0]![0]).toBe("/api/v1/registrations/reg%201");
+    expect(fn.mock.calls[0]![1].method).toBe("DELETE");
   });
 });

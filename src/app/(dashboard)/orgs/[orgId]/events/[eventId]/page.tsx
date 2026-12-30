@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { Download, EditPencil, QrCode } from "iconoir-react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
 import { AttendeeTable, type CheckInFilter } from "@/components/attendance/attendee-table";
@@ -30,8 +31,17 @@ import {
   type RegistrationStatus,
 } from "@/lib/attendance-client";
 import { getEvent, type EventItem } from "@/lib/events-client";
+import { revokeTicket } from "@/lib/tickets-client";
 
 const POLL_INTERVAL_MS = 15_000;
+
+interface SseAttendanceSnapshot {
+  eventId: string;
+  totalRegistrations: number;
+  checkedInCount: number;
+  capacity: number | null;
+  updatedAt: string;
+}
 
 export default function OrganizerEventDashboardPage() {
   const params = useParams<{ orgId: string; eventId: string }>();
@@ -66,7 +76,10 @@ export default function OrganizerEventDashboardPage() {
   const [staffLoading, setStaffLoading] = React.useState(true);
   const [staffError, setStaffError] = React.useState<string | null>(null);
 
-  const [autoPoll, setAutoPoll] = React.useState(true);
+  const [liveUpdates, setLiveUpdates] = React.useState(true);
+  const [sseConnected, setSseConnected] = React.useState(false);
+  const [sseFallbackPolling, setSseFallbackPolling] = React.useState(false);
+  const lastSnapshotCheckedInRef = React.useRef<number | null>(null);
   const [exporting, setExporting] = React.useState(false);
   const [toast, setToast] = React.useState<ToastMessage | null>(null);
   const [exportError, setExportError] = React.useState<string | null>(null);
@@ -91,6 +104,7 @@ export default function OrganizerEventDashboardPage() {
         setSummaryError(null);
         setRecentCheckIns(recentData.items);
         setRecentError(null);
+        lastSnapshotCheckedInRef.current = summaryData.checkedInCount;
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Failed to load attendance data.";
         setSummaryError(msg);
@@ -144,12 +158,101 @@ export default function OrganizerEventDashboardPage() {
 
   React.useEffect(() => {
     void fetchSummaryAndRecent(false);
-    if (!autoPoll) return;
+  }, [fetchSummaryAndRecent]);
+
+  React.useEffect(() => {
+    if (!liveUpdates) {
+      setSseConnected(false);
+      setSseFallbackPolling(false);
+      return;
+    }
+
+    if (typeof EventSource === "undefined") {
+      setSseConnected(false);
+      setSseFallbackPolling(true);
+      return;
+    }
+
+    const eventSource = new EventSource(`/api/v1/events/${encodeURIComponent(eventId)}/stream`, {
+      withCredentials: true,
+    });
+
+    const handleOpen = () => {
+      setSseConnected(true);
+      setSseFallbackPolling(false);
+    };
+
+    const handleSnapshot = (event: MessageEvent<string>) => {
+      setSseConnected(true);
+      setSseFallbackPolling(false);
+
+      try {
+        const snapshot = JSON.parse(event.data) as SseAttendanceSnapshot;
+        const remainingCapacity =
+          snapshot.capacity !== null
+            ? Math.max(0, snapshot.capacity - snapshot.totalRegistrations)
+            : null;
+        const attendanceRate =
+          snapshot.totalRegistrations > 0
+            ? Math.round((snapshot.checkedInCount / snapshot.totalRegistrations) * 1000) / 10
+            : 0;
+
+        setSummary((prev) => ({
+          eventId: snapshot.eventId,
+          totalRegistrations: snapshot.totalRegistrations,
+          canceledRegistrations: prev?.canceledRegistrations ?? 0,
+          checkedInCount: snapshot.checkedInCount,
+          capacity: snapshot.capacity,
+          remainingCapacity,
+          attendanceRate,
+          recentCheckIns: prev?.recentCheckIns ?? [],
+        }));
+        setSummaryError(null);
+
+        if (
+          lastSnapshotCheckedInRef.current !== null &&
+          snapshot.checkedInCount !== lastSnapshotCheckedInRef.current
+        ) {
+          void listRecentCheckIns(eventId, { limit: 10 })
+            .then((recentData) => {
+              setRecentCheckIns(recentData.items);
+              setRecentError(null);
+            })
+            .catch(() => {
+              // Keep existing recent check-ins on transient refresh failure.
+            });
+        }
+        lastSnapshotCheckedInRef.current = snapshot.checkedInCount;
+      } catch {
+        // Ignore malformed SSE payload.
+      }
+    };
+
+    const handleError = () => {
+      setSseConnected(false);
+      setSseFallbackPolling(true);
+    };
+
+    eventSource.addEventListener("open", handleOpen);
+    eventSource.addEventListener("snapshot", handleSnapshot as EventListener);
+    eventSource.addEventListener("error", handleError);
+
+    return () => {
+      eventSource.removeEventListener("open", handleOpen);
+      eventSource.removeEventListener("snapshot", handleSnapshot as EventListener);
+      eventSource.removeEventListener("error", handleError);
+      eventSource.close();
+      setSseConnected(false);
+    };
+  }, [eventId, liveUpdates]);
+
+  React.useEffect(() => {
+    if (!liveUpdates || !sseFallbackPolling) return;
     const timer = setInterval(() => {
       void fetchSummaryAndRecent(true);
     }, POLL_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [autoPoll, fetchSummaryAndRecent]);
+  }, [liveUpdates, sseFallbackPolling, fetchSummaryAndRecent]);
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -231,6 +334,23 @@ export default function OrganizerEventDashboardPage() {
     setStaff((prev) => prev.filter((item) => item.userId !== userId));
   }
 
+  async function handleRevokeTicket(ticketId: string) {
+    await revokeTicket(ticketId);
+    setAttendees((prev) =>
+      prev.map((item) =>
+        item.ticket?.id === ticketId
+          ? { ...item, ticket: { ...item.ticket, status: "REVOKED" } }
+          : item
+      )
+    );
+    void fetchSummaryAndRecent(true);
+    setToast({
+      id: String(Date.now()),
+      message: "Ticket revoked",
+      kind: "success",
+    });
+  }
+
   return (
     <div className="space-y-6 pb-10">
       {/* Header */}
@@ -263,11 +383,16 @@ export default function OrganizerEventDashboardPage() {
           <label className="flex cursor-pointer items-center gap-2 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)]">
             <input
               type="checkbox"
-              checked={autoPoll}
-              onChange={(e) => setAutoPoll(e.target.checked)}
+              checked={liveUpdates}
+              onChange={(e) => setLiveUpdates(e.target.checked)}
               className="h-3.5 w-3.5 accent-[var(--accent-primary)]"
             />
-            <span>Auto-refresh (15s)</span>
+            <span>Live updates</span>
+            {liveUpdates && sseConnected ? (
+              <Badge tone="positive" dot>
+                Live
+              </Badge>
+            ) : null}
           </label>
 
           <Button
@@ -320,6 +445,7 @@ export default function OrganizerEventDashboardPage() {
             onStatusFilterChange={setStatusFilter}
             onCheckInFilterChange={setCheckInFilter}
             onLoadMore={handleLoadMoreAttendees}
+            onRevokeTicket={handleRevokeTicket}
           />
         </div>
 
@@ -329,7 +455,8 @@ export default function OrganizerEventDashboardPage() {
             loading={recentLoading}
             refreshing={recentRefreshing}
             error={recentError}
-            autoRefreshEnabled={autoPoll}
+            autoRefreshEnabled={liveUpdates}
+            liveConnected={liveUpdates && sseConnected}
             onRefresh={() => void fetchSummaryAndRecent(true)}
           />
 

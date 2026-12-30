@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { WarningTriangle } from "iconoir-react";
 import { Badge, type SemanticStatus } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { inputBaseClasses, SearchPillInput } from "@/components/ui/input";
 import { INPUT_LIMITS, validateSearchQuery } from "@/lib/validation";
@@ -26,6 +28,7 @@ interface AttendeeTableProps {
   onStatusFilterChange: (value: RegistrationStatus | "") => void;
   onCheckInFilterChange: (value: CheckInFilter) => void;
   onLoadMore: () => void;
+  onRevokeTicket?: (ticketId: string) => Promise<void>;
 }
 
 function statusBadgeTone(status: RegistrationStatus): SemanticStatus {
@@ -52,7 +55,25 @@ export function AttendeeTable({
   onStatusFilterChange,
   onCheckInFilterChange,
   onLoadMore,
+  onRevokeTicket,
 }: AttendeeTableProps) {
+  const [revokeTarget, setRevokeTarget] = React.useState<EventAttendeeItem | null>(null);
+  const [revoking, setRevoking] = React.useState(false);
+  const [revokeError, setRevokeError] = React.useState<string | null>(null);
+
+  async function handleConfirmRevoke() {
+    if (!revokeTarget?.ticket || !onRevokeTicket) return;
+    setRevoking(true);
+    setRevokeError(null);
+    try {
+      await onRevokeTicket(revokeTarget.ticket.id);
+      setRevokeTarget(null);
+    } catch (err) {
+      setRevokeError(err instanceof Error ? err.message : "Failed to revoke ticket.");
+    } finally {
+      setRevoking(false);
+    }
+  }
   return (
     <section className="space-y-4 rounded-[22px] bg-[var(--surface-subtle)] p-5">
       <div>
@@ -136,6 +157,7 @@ export function AttendeeTable({
                   <th className="px-4 py-3">Registration</th>
                   <th className="px-4 py-3">Check-In</th>
                   <th className="px-4 py-3">Registered</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)]">
@@ -173,6 +195,26 @@ export function AttendeeTable({
                     </td>
                     <td className="px-4 py-3 text-xs text-[var(--ink-muted)]">
                       <TimezoneDate iso={attendee.registeredAt} />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {attendee.ticket?.status === "ACTIVE" && onRevokeTicket ? (
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          onClick={() => {
+                            setRevokeError(null);
+                            setRevokeTarget(attendee);
+                          }}
+                          className="h-7 px-2.5 text-[11px]"
+                        >
+                          Revoke
+                        </Button>
+                      ) : attendee.ticket?.status === "REVOKED" ? (
+                        <Badge tone="danger">Revoked</Badge>
+                      ) : (
+                        <span className="text-xs text-[var(--ink-muted)]">—</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -212,6 +254,26 @@ export function AttendeeTable({
                   </span>
                   <TimezoneDate iso={attendee.registeredAt} showTime={false} />
                 </div>
+                {attendee.ticket?.status === "ACTIVE" && onRevokeTicket ? (
+                  <div className="mt-2.5 flex justify-end border-t border-[var(--border-hairline)] pt-2">
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      onClick={() => {
+                        setRevokeError(null);
+                        setRevokeTarget(attendee);
+                      }}
+                      className="h-7 px-2.5 text-[11px]"
+                    >
+                      Revoke
+                    </Button>
+                  </div>
+                ) : attendee.ticket?.status === "REVOKED" ? (
+                  <div className="mt-2.5 flex justify-end border-t border-[var(--border-hairline)] pt-2">
+                    <Badge tone="danger">Revoked</Badge>
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>
@@ -225,6 +287,52 @@ export function AttendeeTable({
           ) : null}
         </>
       )}
+
+      <Dialog
+        open={revokeTarget !== null}
+        onClose={() => {
+          if (!revoking) {
+            setRevokeTarget(null);
+            setRevokeError(null);
+          }
+        }}
+        title="Revoke this ticket?"
+        description="Revoke this ticket? The attendee's QR code will immediately stop working at check-in."
+        icon={
+          <WarningTriangle
+            className="h-5 w-5 text-[var(--status-danger)]"
+            strokeWidth={1.8}
+            aria-hidden="true"
+          />
+        }
+      >
+        {revokeError ? (
+          <p className="mb-3 text-xs font-medium text-[var(--status-danger)]">{revokeError}</p>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={revoking}
+            onClick={() => {
+              setRevokeTarget(null);
+              setRevokeError(null);
+            }}
+          >
+            Keep Ticket
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            loading={revoking}
+            onClick={() => void handleConfirmRevoke()}
+          >
+            Revoke Ticket
+          </Button>
+        </div>
+      </Dialog>
     </section>
   );
 }

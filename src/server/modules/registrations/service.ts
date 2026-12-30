@@ -513,3 +513,119 @@ export async function getRegistrationById(
 
   return registration;
 }
+
+export interface CancelRegistrationResult {
+  registration: {
+    id: string;
+    eventId: string;
+    status: RegistrationStatus;
+  };
+  ticket: {
+    id: string;
+    status: TicketStatus;
+  } | null;
+}
+
+/**
+ * Cancels an attendee's own registration inside a transaction and revokes
+ * any associated active ticket. Rejects registrations that are already
+ * canceled or already checked in.
+ */
+export async function cancelRegistration(
+  userId: string,
+  registrationId: string,
+  requestId?: string
+): Promise<CancelRegistrationResult> {
+  if (!isUuid(registrationId)) {
+    throw new RegistrationNotFoundError("Registration not found.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const registration = await tx.registration.findUnique({
+      where: { id: registrationId },
+      select: {
+        id: true,
+        eventId: true,
+        attendeeUserId: true,
+        status: true,
+        event: {
+          select: {
+            id: true,
+            organizationId: true,
+          },
+        },
+        ticket: {
+          select: {
+            id: true,
+            status: true,
+            checkIn: {
+              select: { id: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!registration || registration.attendeeUserId !== userId) {
+      throw new RegistrationNotFoundError("Registration not found.");
+    }
+
+    if (registration.status === "CANCELED") {
+      throw new RegistrationConflictError("Registration is already canceled.");
+    }
+
+    if (registration.ticket?.status === "USED" || registration.ticket?.checkIn) {
+      throw new RegistrationConflictError(
+        "Cannot cancel a registration that has already been checked in."
+      );
+    }
+
+    const updatedRegistration = await tx.registration.update({
+      where: { id: registration.id },
+      data: { status: "CANCELED" },
+      select: {
+        id: true,
+        eventId: true,
+        status: true,
+      },
+    });
+
+    let updatedTicket: { id: string; status: TicketStatus } | null = null;
+    if (registration.ticket) {
+      if (registration.ticket.status === "ACTIVE") {
+        updatedTicket = await tx.ticket.update({
+          where: { id: registration.ticket.id },
+          data: { status: "REVOKED" },
+          select: { id: true, status: true },
+        });
+      } else {
+        updatedTicket = {
+          id: registration.ticket.id,
+          status: registration.ticket.status,
+        };
+      }
+    }
+
+    await safeRecordAuditLog(
+      {
+        organizationId: registration.event.organizationId,
+        eventId: registration.event.id,
+        actorUserId: userId,
+        action: "registration.canceled",
+        targetType: "Registration",
+        targetId: registration.id,
+        requestId: requestId ?? null,
+        metadata: {
+          ticketId: updatedTicket?.id ?? null,
+          status: updatedRegistration.status,
+        },
+      },
+      tx
+    );
+
+    return {
+      registration: updatedRegistration,
+      ticket: updatedTicket,
+    };
+  });
+}
