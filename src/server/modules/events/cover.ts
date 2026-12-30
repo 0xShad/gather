@@ -7,6 +7,7 @@ import {
 } from "@/server/adapters/storage";
 import { prisma } from "@/server/db/prisma";
 import { safeRecordAuditLog } from "@/server/modules/audit/service";
+import { invalidatePublicEventCache } from "./cache";
 import { EventForbiddenError, EventNotFoundError, EventValidationError } from "./errors";
 import { uuidParamSchema } from "./schemas";
 
@@ -131,6 +132,8 @@ export async function uploadEventCoverImage(
       size: uploaded.size,
     },
   });
+
+  invalidatePublicEventCache(event.id);
 
   return {
     url: uploaded.url,
