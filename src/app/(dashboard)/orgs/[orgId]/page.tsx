@@ -4,9 +4,14 @@ import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, CalendarPlus, Group, UserPlus } from "iconoir-react";
+import { ArrowRight, CalendarPlus, Flash, Group, UserPlus } from "iconoir-react";
 import { getOrganization, type Organization } from "@/lib/api-client";
+import { getOrganizationAnalytics, type OrgAnalyticsSummary } from "@/lib/attendance-client";
+import { listOrgEvents, type EventItem } from "@/lib/events-client";
 import { CARD_SPRING, REDUCED_FADE } from "@/lib/motion";
+import { ActivityAreaChart } from "@/components/charts/activity-area-chart";
+import { EventsBarChart } from "@/components/charts/events-bar-chart";
+import { EventCalendar } from "@/components/events/event-calendar";
 import { Alert } from "@/components/ui/alert";
 import { RoleBadge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -16,14 +21,41 @@ export default function OrgOverviewPage() {
   const { orgId } = useParams<{ orgId: string }>();
   const prefersReducedMotion = useReducedMotion();
   const [org, setOrg] = React.useState<Organization | null>(null);
+  const [analytics, setAnalytics] = React.useState<OrgAnalyticsSummary | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = React.useState(true);
+  const [events, setEvents] = React.useState<EventItem[]>([]);
+  const [eventsLoading, setEventsLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
     const ctrl = new AbortController();
+    setAnalyticsLoading(true);
+    setEventsLoading(true);
+
     getOrganization(orgId, ctrl.signal)
       .then(setOrg)
       .catch((e: unknown) => !ctrl.signal.aborted && setError((e as Error).message));
+
+    getOrganizationAnalytics(orgId, ctrl.signal)
+      .then(setAnalytics)
+      .catch(() => {
+        // Non-organizer roles (e.g. CHECKIN_STAFF) do not have analytics access.
+        if (!ctrl.signal.aborted) setAnalytics(null);
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setAnalyticsLoading(false);
+      });
+
+    listOrgEvents(orgId, { limit: 100 }, ctrl.signal)
+      .then((page) => setEvents(page.items))
+      .catch(() => {
+        if (!ctrl.signal.aborted) setEvents([]);
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setEventsLoading(false);
+      });
+
     return () => ctrl.abort();
   }, [orgId, attempt]);
 
@@ -51,12 +83,17 @@ export default function OrgOverviewPage() {
       <div aria-busy="true" aria-label="Loading organization" className="space-y-5">
         <Skeleton className="h-12 w-1/2" />
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_308px]">
-          <Skeleton className="h-[280px] rounded-[22px]" />
-          <Skeleton className="h-[280px] rounded-[22px]" />
+          <Skeleton className="h-[320px] rounded-[22px]" />
+          <Skeleton className="h-[320px] rounded-[22px]" />
         </div>
       </div>
     );
   }
+
+  const checkInRate = analytics?.totals.checkInRate ?? 0;
+  const totalCheckIns = analytics?.totals.totalCheckIns ?? 0;
+  const totalRegistrations = analytics?.totals.totalRegistrations ?? 0;
+  const publishedEvents = analytics?.totals.publishedEvents ?? 0;
 
   return (
     <div className="space-y-6 pb-10">
@@ -72,13 +109,112 @@ export default function OrgOverviewPage() {
         <p className="text-sm text-[var(--ink-muted)]">{org.description || `gather/${org.slug}`}</p>
       </div>
 
-      {/* Spotlight Hero + Companion Card Row (Section 10.1) */}
+      {/* Spotlight Hero + Asymmetric Vertical Warm-Orange Accent Card */}
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_308px]">
-        <motion.section
+        <div className="flex flex-col gap-3">
+          <motion.section
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            transition={prefersReducedMotion ? REDUCED_FADE : CARD_SPRING}
+            className="relative flex min-h-[260px] flex-1 flex-col justify-between gap-4 overflow-hidden rounded-[22px] bg-[var(--spotlight-bg)] px-5 py-[18px] text-[var(--spotlight-ink)]"
+          >
+            {!prefersReducedMotion ? (
+              <motion.div
+                aria-hidden="true"
+                initial={{ x: "-100%" }}
+                animate={{ x: "100%" }}
+                transition={{
+                  repeat: Infinity,
+                  repeatDelay: 2.5,
+                  duration: 1.8,
+                  ease: "easeInOut",
+                }}
+                className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_25%,rgba(255,255,255,0.06)_40%,rgba(255,255,255,0.18)_50%,rgba(255,255,255,0.06)_60%,transparent_75%)]"
+              />
+            ) : null}
+            <div className="relative z-10 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold tracking-[0.08em] text-[var(--spotlight-ink-muted)] uppercase">
+                  Event Operations
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <Link
+                    href={`/orgs/${org.id}/events`}
+                    className="rounded-[20px] bg-[var(--spotlight-pill-bg)] px-[11px] py-[6px] text-[11px] font-semibold text-[var(--spotlight-ink)] transition-colors hover:bg-[var(--spotlight-pill-hover)]"
+                  >
+                    All events
+                  </Link>
+                  <Link
+                    href="/events"
+                    className="rounded-[20px] bg-[var(--spotlight-pill-bg)] px-[11px] py-[6px] text-[11px] font-semibold text-[var(--spotlight-ink)] transition-colors hover:bg-[var(--spotlight-pill-hover)]"
+                  >
+                    Public directory
+                  </Link>
+                </div>
+              </div>
+
+              <h2 className="text-2xl leading-[1.2] font-bold tracking-[-0.025em] sm:text-[29px]">
+                Publish events, issue QR passes, and track live check-ins.
+              </h2>
+              <p className="max-w-lg text-sm text-[var(--spotlight-ink-muted)]">
+                Create a draft event, configure capacity, assign check-in staff, and monitor
+                real-time attendance from one calm workspace.
+              </p>
+            </div>
+
+            <div className="relative z-10 flex flex-wrap items-center gap-3 pt-2">
+              <Link
+                href={`/orgs/${org.id}/events/new`}
+                className="inline-flex items-center gap-3 rounded-[12px] bg-[var(--surface-elevated)] px-[18px] py-[12px] text-[14px] font-semibold text-[var(--ink-primary)] transition-opacity hover:opacity-90"
+              >
+                <CalendarPlus className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>Create event</span>
+              </Link>
+              <Link
+                href={`/orgs/${org.id}/events`}
+                className="inline-flex items-center gap-2 rounded-[12px] bg-[var(--spotlight-pill-bg)] px-4 py-[12px] text-[14px] font-semibold text-[var(--spotlight-ink)] transition-colors hover:bg-[var(--spotlight-pill-hover)]"
+              >
+                <span>Manage events</span>
+                <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              </Link>
+            </div>
+          </motion.section>
+
+          {/* Compact 3-Stat Strip below Hero */}
+          <div className="grid grid-cols-3 gap-3 rounded-[22px] bg-[var(--surface-subtle)] px-5 py-3.5">
+            <div>
+              <span className="block text-[9px] font-semibold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+                Published
+              </span>
+              <span className="font-mono text-xl font-semibold text-[var(--ink-primary)] tabular-nums">
+                {analyticsLoading ? "—" : publishedEvents}
+              </span>
+            </div>
+            <div className="border-l border-[var(--border-hairline)] pl-4">
+              <span className="block text-[9px] font-semibold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+                Registrations
+              </span>
+              <span className="font-mono text-xl font-semibold text-[var(--ink-primary)] tabular-nums">
+                {analyticsLoading ? "—" : totalRegistrations.toLocaleString()}
+              </span>
+            </div>
+            <div className="border-l border-[var(--border-hairline)] pl-4">
+              <span className="block text-[9px] font-semibold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+                Check-Ins
+              </span>
+              <span className="font-mono text-xl font-semibold text-[var(--ink-primary)] tabular-nums">
+                {analyticsLoading ? "—" : totalCheckIns.toLocaleString()}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Asymmetric Vertical Warm-Orange Accent Card */}
+        <motion.aside
           initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
           animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-          transition={prefersReducedMotion ? REDUCED_FADE : CARD_SPRING}
-          className="relative flex min-h-[280px] flex-col justify-between gap-4 overflow-hidden rounded-[22px] bg-[var(--spotlight-bg)] px-5 py-[18px] text-[var(--spotlight-ink)]"
+          transition={prefersReducedMotion ? REDUCED_FADE : { ...CARD_SPRING, delay: 0.05 }}
+          className="relative flex min-h-[340px] flex-col justify-between gap-5 overflow-hidden rounded-[22px] bg-gradient-to-b from-[#ea580c] via-[#f97316] to-[#c2410c] px-5 py-5 text-white"
         >
           {!prefersReducedMotion ? (
             <motion.div
@@ -87,106 +223,84 @@ export default function OrgOverviewPage() {
               animate={{ x: "100%" }}
               transition={{
                 repeat: Infinity,
-                repeatDelay: 2.5,
-                duration: 1.8,
+                repeatDelay: 3.2,
+                duration: 2.0,
                 ease: "easeInOut",
               }}
-              className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_25%,rgba(255,255,255,0.06)_40%,rgba(255,255,255,0.18)_50%,rgba(255,255,255,0.06)_60%,transparent_75%)]"
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_25%,rgba(255,255,255,0.08)_42%,rgba(255,255,255,0.22)_50%,rgba(255,255,255,0.08)_58%,transparent_75%)]"
             />
           ) : null}
-          <div className="relative z-10 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[10px] font-semibold tracking-[0.08em] text-[var(--spotlight-ink-muted)] uppercase">
-                Event Operations
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                <Link
-                  href={`/orgs/${org.id}/events`}
-                  className="rounded-[20px] bg-[var(--spotlight-pill-bg)] px-[11px] py-[6px] text-[11px] font-semibold text-[var(--spotlight-ink)] transition-colors hover:bg-[var(--spotlight-pill-hover)]"
-                >
-                  All events
-                </Link>
-                <Link
-                  href="/events"
-                  className="rounded-[20px] bg-[var(--spotlight-pill-bg)] px-[11px] py-[6px] text-[11px] font-semibold text-[var(--spotlight-ink)] transition-colors hover:bg-[var(--spotlight-pill-hover)]"
-                >
-                  Public directory
-                </Link>
-              </div>
-            </div>
 
-            <h2 className="text-2xl leading-[1.2] font-bold tracking-[-0.025em] sm:text-[29px]">
-              Publish events, issue QR passes, and track live check-ins.
-            </h2>
-            <p className="max-w-lg text-sm text-[var(--spotlight-ink-muted)]">
-              Create a draft event, configure capacity, assign check-in staff, and monitor real-time
-              attendance from one calm workspace.
-            </p>
-          </div>
-
-          <div className="relative z-10 flex flex-wrap items-center gap-3 pt-2">
-            <Link
-              href={`/orgs/${org.id}/events/new`}
-              className="inline-flex items-center gap-3 rounded-[12px] bg-[var(--surface-elevated)] px-[18px] py-[12px] text-[14px] font-semibold text-[var(--ink-primary)] transition-opacity hover:opacity-90"
-            >
-              <CalendarPlus className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <span>Create event</span>
-            </Link>
-            <Link
-              href={`/orgs/${org.id}/events`}
-              className="inline-flex items-center gap-2 rounded-[12px] bg-[var(--spotlight-pill-bg)] px-4 py-[12px] text-[14px] font-semibold text-[var(--spotlight-ink)] transition-colors hover:bg-[var(--spotlight-pill-hover)]"
-            >
-              <span>Manage events</span>
-              <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-            </Link>
-          </div>
-        </motion.section>
-
-        {/* Right Companion Card (308px) */}
-        <motion.aside
-          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-          animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-          transition={prefersReducedMotion ? REDUCED_FADE : { ...CARD_SPRING, delay: 0.05 }}
-          className="flex flex-col justify-between gap-4 rounded-[22px] bg-[var(--surface-subtle)] px-5 py-[18px]"
-        >
-          <div className="space-y-3">
+          <div className="relative z-10 space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
-                Team &amp; Roles
+              <span className="text-[10px] font-semibold tracking-[0.08em] text-white/80 uppercase">
+                Check-In Velocity
               </span>
-              <Group
-                className="h-4 w-4 text-[var(--ink-muted)]"
-                strokeWidth={1.8}
-                aria-hidden="true"
-              />
+              <Flash className="h-4 w-4 text-white/90" strokeWidth={2} aria-hidden="true" />
             </div>
 
-            <div className="rounded-[20px] bg-[var(--surface-elevated)] px-4 py-3.5">
+            <div className="space-y-1">
+              <div className="font-mono text-4xl leading-none font-bold tracking-[-0.03em] tabular-nums">
+                {analyticsLoading ? "—" : `${checkInRate}%`}
+              </div>
+              <p className="text-xs text-white/85">
+                {analytics
+                  ? `${totalCheckIns.toLocaleString()} verified of ${totalRegistrations.toLocaleString()} registered`
+                  : "Live check-in conversion across your events"}
+              </p>
+            </div>
+
+            <div className="rounded-[16px] bg-black/15 p-3.5 backdrop-blur-xs">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
                   <UserPlus className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-[var(--ink-primary)]">
-                    Invite your team
-                  </p>
-                  <p className="text-[11px] text-[var(--ink-muted)]">
-                    Organizers, admins, and check-in staff
+                  <p className="text-xs font-semibold text-white">Team &amp; Gate Staff</p>
+                  <p className="text-[11px] text-white/80">
+                    Assign organizers and check-in scanners
                   </p>
                 </div>
               </div>
             </div>
           </div>
 
-          <Link
-            href={`/orgs/${org.id}/members`}
-            className={buttonClasses("primary", "md", "w-full justify-between")}
-          >
-            <span>Manage members</span>
-            <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-          </Link>
+          <div className="relative z-10 space-y-2">
+            <Link
+              href={`/orgs/${org.id}/events/new`}
+              className="flex w-full items-center justify-between rounded-[12px] bg-white px-4 py-2.5 text-xs font-semibold text-[#111214] transition-opacity hover:opacity-90"
+            >
+              <span>Create Event</span>
+              <CalendarPlus className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            </Link>
+            <Link
+              href={`/orgs/${org.id}/members`}
+              className={buttonClasses(
+                "ghost",
+                "sm",
+                "w-full justify-between bg-white/15 text-white hover:bg-white/25 hover:text-white"
+              )}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Group className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                Manage Team
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            </Link>
+          </div>
         </motion.aside>
       </div>
+
+      {/* 2-Column BoardUI Analytics Row */}
+      {analyticsLoading || analytics ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <ActivityAreaChart data={analytics?.dailySeries ?? []} loading={analyticsLoading} />
+          <EventsBarChart events={analytics?.topEvents ?? []} loading={analyticsLoading} />
+        </div>
+      ) : null}
+
+      {/* Interactive Monthly Event Calendar */}
+      <EventCalendar orgId={org.id} events={events} loading={eventsLoading} />
     </div>
   );
 }

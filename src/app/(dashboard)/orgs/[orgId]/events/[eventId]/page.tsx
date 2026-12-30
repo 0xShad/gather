@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Download, EditPencil, QrCode } from "iconoir-react";
+import { ArrowRight, Download, EditPencil, QrCode } from "iconoir-react";
+import { motion, useReducedMotion } from "motion/react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,8 @@ import { AttendeeTable, type CheckInFilter } from "@/components/attendance/atten
 import { MetricsCards } from "@/components/attendance/metrics-cards";
 import { RecentCheckIns } from "@/components/attendance/recent-check-ins";
 import { StaffAssignmentPanel } from "@/components/attendance/staff-assignment-panel";
+import { ActivityAreaChart } from "@/components/charts/activity-area-chart";
+import { AttendanceRadialCard } from "@/components/charts/attendance-radial-card";
 import { EventStatusBadge } from "@/components/events/event-status-badge";
 import { TimezoneDate } from "@/components/events/timezone-date";
 import { listMembers, type Member } from "@/lib/api-client";
@@ -47,6 +50,7 @@ export default function OrganizerEventDashboardPage() {
   const params = useParams<{ orgId: string; eventId: string }>();
   const orgId = params.orgId;
   const eventId = params.eventId;
+  const prefersReducedMotion = useReducedMotion();
 
   const [event, setEvent] = React.useState<EventItem | null>(null);
   const [eventLoading, setEventLoading] = React.useState(true);
@@ -206,6 +210,7 @@ export default function OrganizerEventDashboardPage() {
           remainingCapacity,
           attendanceRate,
           recentCheckIns: prev?.recentCheckIns ?? [],
+          dailySeries: prev?.dailySeries,
         }));
         setSummaryError(null);
 
@@ -428,6 +433,62 @@ export default function OrganizerEventDashboardPage() {
 
       {/* 4-Column KPI Metric Bar */}
       <MetricsCards summary={summary} loading={summaryLoading} error={summaryError} />
+
+      {/* BoardUI Charts Row + Vertical Quick-Launch Scanner Card */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_272px]">
+        <ActivityAreaChart
+          data={summary?.dailySeries ?? []}
+          eyebrow="Event Timeline"
+          subtitle="14-day registration & check-in trend"
+          loading={summaryLoading && !summary}
+        />
+
+        <AttendanceRadialCard
+          checkedIn={summary?.checkedInCount ?? 0}
+          registered={summary?.totalRegistrations ?? 0}
+          loading={summaryLoading && !summary}
+        />
+
+        <aside className="relative flex flex-col justify-between gap-4 overflow-hidden rounded-[22px] bg-gradient-to-b from-[#ea580c] via-[#f97316] to-[#c2410c] p-5 text-white">
+          {!prefersReducedMotion ? (
+            <motion.div
+              aria-hidden="true"
+              initial={{ x: "-100%" }}
+              animate={{ x: "100%" }}
+              transition={{
+                repeat: Infinity,
+                repeatDelay: 3.4,
+                duration: 2.0,
+                ease: "easeInOut",
+              }}
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_25%,rgba(255,255,255,0.08)_42%,rgba(255,255,255,0.22)_50%,rgba(255,255,255,0.08)_58%,transparent_75%)]"
+            />
+          ) : null}
+
+          <div className="relative z-10 space-y-2.5">
+            <span className="block text-[10px] font-semibold tracking-[0.08em] text-white/80 uppercase">
+              Gate Operations
+            </span>
+            <h2 className="text-xl leading-[1.2] font-bold tracking-[-0.02em]">
+              Launch Mobile QR Scanner
+            </h2>
+            <p className="text-xs leading-relaxed text-white/85">
+              Verify attendee passes in real time with atomic duplicate-scan protection.
+            </p>
+          </div>
+
+          <Link
+            href={`/orgs/${orgId}/events/${eventId}/scanner`}
+            className="relative z-10 flex items-center justify-between rounded-[12px] bg-white px-4 py-2.5 text-xs font-semibold text-[#111214] transition-opacity hover:opacity-90"
+          >
+            <span className="inline-flex items-center gap-2">
+              <QrCode className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              Open Scanner
+            </span>
+            <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          </Link>
+        </aside>
+      </div>
 
       {/* Main grid: Attendee Table + Sidebar (Recent Check-Ins & Staff) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
