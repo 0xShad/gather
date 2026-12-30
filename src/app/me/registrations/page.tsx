@@ -109,7 +109,7 @@ function RegistrationsContent() {
           </div>
         ) : items.length === 0 ? (
           <EmptyState
-            icon={Ticket}
+            icon={<Ticket className="h-8 w-8" aria-hidden="true" />}
             title="No registrations yet"
             description="When you register for an event, your confirmation and QR ticket will appear here."
             action={
