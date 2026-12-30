@@ -8,10 +8,7 @@ import { errorResponse, getRequestId } from "@/server/shared/http";
 
 const eventIdSchema = z.string().uuid();
 
-export async function POST(
-  request: Request,
-  context: { params: Promise<{ eventId: string }> }
-) {
+export async function POST(request: Request, context: { params: Promise<{ eventId: string }> }) {
   const requestId = getRequestId(request);
 
   try {

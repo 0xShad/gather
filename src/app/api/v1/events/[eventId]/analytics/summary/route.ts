@@ -6,10 +6,7 @@ import { errorResponse, okResponse } from "@/server/shared/http";
 
 const eventIdSchema = z.string().uuid();
 
-export async function GET(
-  request: Request,
-  context: { params: Promise<{ eventId: string }> }
-) {
+export async function GET(request: Request, context: { params: Promise<{ eventId: string }> }) {
   try {
     const session = await requireAuth(request);
     const { eventId } = await context.params;

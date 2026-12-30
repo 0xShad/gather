@@ -116,9 +116,7 @@ export async function getEventAnalyticsSummary(
   const capacity = event.capacity;
   const remainingCapacity = capacity !== null ? Math.max(0, capacity - totalRegistrations) : null;
   const attendanceRate =
-    totalRegistrations > 0
-      ? Math.round((checkedInCount / totalRegistrations) * 10000) / 100
-      : 0;
+    totalRegistrations > 0 ? Math.round((checkedInCount / totalRegistrations) * 10000) / 100 : 0;
 
   const recentCheckIns: RecentCheckInDto[] = recentCheckInRows.map((row) => ({
     id: row.id,

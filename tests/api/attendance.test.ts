@@ -72,12 +72,12 @@ describe("Attendance CSV escaping", () => {
     expect(escapeCsvCell("-1234")).toBe("'-1234");
     expect(escapeCsvCell("@SUM(A1:A2)")).toBe("'@SUM(A1:A2)");
     expect(escapeCsvCell("\tmalicious")).toBe("'\tmalicious");
-    expect(escapeCsvCell("\rmalicious")).toBe("\"'\\rmalicious\"".replace("\\r", "\r"));
+    expect(escapeCsvCell("\rmalicious")).toBe('"\'\\rmalicious"'.replace("\\r", "\r"));
 
     expect(escapeCsvCell('Alice, "The Great"')).toBe('"Alice, ""The Great"""');
     expect(escapeCsvCell("Line1\nLine2")).toBe('"Line1\nLine2"');
-    expect(escapeCsvCell("=HYPERLINK(\"http://evil.com\",\"click\")")).toBe(
-      "\"'=HYPERLINK(\"\"http://evil.com\"\",\"\"click\"\")\""
+    expect(escapeCsvCell('=HYPERLINK("http://evil.com","click")')).toBe(
+      '"\'=HYPERLINK(""http://evil.com"",""click"")"'
     );
   });
 
@@ -121,9 +121,7 @@ describe("Attendance analytics & export service", () => {
   });
 
   it("calculates 0% attendance rate when there are 0 registrations", async () => {
-    vi.mocked(prisma.registration.count)
-      .mockResolvedValueOnce(0)
-      .mockResolvedValueOnce(2);
+    vi.mocked(prisma.registration.count).mockResolvedValueOnce(0).mockResolvedValueOnce(2);
     vi.mocked(prisma.checkIn.count).mockResolvedValueOnce(0);
     vi.mocked(prisma.checkIn.findMany).mockResolvedValueOnce([]);
 
@@ -142,9 +140,7 @@ describe("Attendance analytics & export service", () => {
   });
 
   it("calculates attendance rate and caps remainingCapacity at 0", async () => {
-    vi.mocked(prisma.registration.count)
-      .mockResolvedValueOnce(120)
-      .mockResolvedValueOnce(5);
+    vi.mocked(prisma.registration.count).mockResolvedValueOnce(120).mockResolvedValueOnce(5);
     vi.mocked(prisma.checkIn.count).mockResolvedValueOnce(90);
     vi.mocked(prisma.checkIn.findMany).mockResolvedValueOnce([
       {
@@ -180,9 +176,9 @@ describe("Attendance analytics & export service", () => {
     await expect(getEventAnalyticsSummary(USER_ID, EVENT_ID)).rejects.toThrow(
       AttendanceForbiddenError
     );
-    await expect(
-      exportEventAttendeesCsv(USER_ID, EVENT_ID, {})
-    ).rejects.toThrow(AttendanceForbiddenError);
+    await expect(exportEventAttendeesCsv(USER_ID, EVENT_ID, {})).rejects.toThrow(
+      AttendanceForbiddenError
+    );
   });
 
   it("rejects non-members with 404 NOT_FOUND", async () => {
@@ -247,9 +243,7 @@ describe("Attendance REST route handlers", () => {
   });
 
   it("GET /analytics/summary returns okResponse", async () => {
-    vi.mocked(prisma.registration.count)
-      .mockResolvedValueOnce(10)
-      .mockResolvedValueOnce(1);
+    vi.mocked(prisma.registration.count).mockResolvedValueOnce(10).mockResolvedValueOnce(1);
     vi.mocked(prisma.checkIn.count).mockResolvedValueOnce(5);
     vi.mocked(prisma.checkIn.findMany).mockResolvedValueOnce([]);
 
