@@ -94,7 +94,7 @@ export async function getEventAttendanceSnapshot(
     prisma.registration.count({
       where: {
         eventId,
-        status: { not: "CANCELLED" },
+        status: { not: "CANCELED" },
       },
     }),
     prisma.checkIn.count({

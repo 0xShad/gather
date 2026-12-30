@@ -29,11 +29,8 @@ export async function GET(request: Request, context: { params: Promise<{ eventId
     if (error instanceof UnauthorizedError) {
       return errorResponse("UNAUTHORIZED", error.message, { status: 401, request });
     }
-    if (error instanceof NotFoundError) {
-      return errorResponse("NOT_FOUND", error.message, { status: 404, request });
-    }
-    if (error instanceof ForbiddenError) {
-      return errorResponse("FORBIDDEN", error.message, { status: 403, request });
+    if (error instanceof NotFoundError || error instanceof ForbiddenError) {
+      return errorResponse(error.code, error.message, { status: error.status, request });
     }
 
     return errorResponse("INTERNAL_ERROR", "An unexpected error occurred.", {
