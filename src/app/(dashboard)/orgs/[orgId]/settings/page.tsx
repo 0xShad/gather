@@ -466,7 +466,11 @@ export default function OrganizationSettingsPage() {
                                 )}
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap">
-                                <Badge tone="neutral" className="font-mono tabular-nums">
+                                <Badge
+                                  tone="neutral"
+                                  dot={false}
+                                  className="font-mono tabular-nums"
+                                >
                                   {item.action}
                                 </Badge>
                               </td>
@@ -496,7 +500,7 @@ export default function OrganizationSettingsPage() {
                                     type="button"
                                     onClick={() => toggleMetadata(item.id)}
                                     aria-expanded={isExpanded}
-                                    className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
+                                    className="inline-flex items-center gap-1 rounded-[8px] px-2 py-1 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
                                   >
                                     {isExpanded ? (
                                       <NavArrowDown

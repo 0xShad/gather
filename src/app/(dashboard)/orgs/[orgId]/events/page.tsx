@@ -210,7 +210,7 @@ export default function OrgEventsPage() {
                         {ev.registeredCount ?? 0} / {ev.capacity}
                       </td>
                       <td className="px-4 py-3.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-3">
                           <EventStatusBadge status={ev.status} />
                           <EventVisibilityBadge visibility={ev.visibility} />
                         </div>
