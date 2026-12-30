@@ -1,7 +1,50 @@
 import type { AuditLog, Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/server/db/prisma";
+import { BadRequestError } from "@/server/modules/organizations/errors";
+import { requireOrgMembership } from "@/server/modules/organizations/rbac";
 
 const SENSITIVE_KEY_PATTERN = /token|secret|password|authorization|cookie|email|phone|key/i;
+
+const noNullBytes = (val: string) => !val.includes("\0");
+
+export const listOrganizationAuditLogsQuerySchema = z.object({
+  cursor: z.string().uuid("Invalid cursor.").optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  action: z
+    .string()
+    .trim()
+    .refine(noNullBytes, "Invalid characters in input.")
+    .pipe(z.string().max(80, "Action filter must be at most 80 characters."))
+    .transform((v) => (v === "" ? undefined : v))
+    .optional(),
+});
+
+export type ListOrganizationAuditLogsQuery = z.infer<typeof listOrganizationAuditLogsQuerySchema>;
+
+export interface AuditLogActorDto {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface AuditLogItemDto {
+  id: string;
+  organizationId: string | null;
+  eventId: string | null;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  requestId: string | null;
+  metadata: Prisma.InputJsonValue | null;
+  createdAt: Date;
+  actor: AuditLogActorDto | null;
+}
+
+export interface PaginatedAuditLogsResult {
+  items: AuditLogItemDto[];
+  nextCursor: string | null;
+}
 
 export interface RecordAuditLogInput {
   organizationId?: string | null;
@@ -138,4 +181,107 @@ export async function safeRecordAuditLog(
     });
     return null;
   }
+}
+
+function isRecordNotFoundError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: string }).code === "P2025"
+  );
+}
+
+/**
+ * Lists cursor-paginated audit logs for an organization.
+ * Requires ACTIVE `OWNER` or `ADMIN` membership in `organizationId`.
+ */
+export async function listOrganizationAuditLogs(
+  actorUserId: string,
+  organizationId: string,
+  rawQuery?: Partial<ListOrganizationAuditLogsQuery> | Record<string, unknown>
+): Promise<PaginatedAuditLogsResult> {
+  await requireOrgMembership(actorUserId, organizationId, ["OWNER", "ADMIN"]);
+
+  const parsedQuery = listOrganizationAuditLogsQuerySchema.safeParse(rawQuery ?? {});
+  if (!parsedQuery.success) {
+    throw new BadRequestError("Invalid audit log query parameters.");
+  }
+
+  const { cursor, limit, action } = parsedQuery.data;
+
+  let rows;
+  try {
+    rows = await prisma.auditLog.findMany({
+      where: {
+        organizationId,
+        ...(action
+          ? {
+              action: {
+                startsWith: action,
+              },
+            }
+          : {}),
+      },
+      take: limit + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: {
+        id: true,
+        organizationId: true,
+        eventId: true,
+        action: true,
+        targetType: true,
+        targetId: true,
+        requestId: true,
+        metadata: true,
+        createdAt: true,
+        actorUser: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+  } catch (error) {
+    if (isRecordNotFoundError(error)) {
+      throw new BadRequestError("Invalid pagination cursor.");
+    }
+    throw error;
+  }
+
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore ? pageRows[pageRows.length - 1]!.id : null;
+
+  return {
+    items: pageRows.map((row) => {
+      const sanitizedMetadata =
+        row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+          ? (sanitizeAuditMetadata(row.metadata as Record<string, unknown>) ?? null)
+          : null;
+
+      return {
+        id: row.id,
+        organizationId: row.organizationId,
+        eventId: row.eventId,
+        action: row.action,
+        targetType: row.targetType,
+        targetId: row.targetId,
+        requestId: row.requestId,
+        metadata: sanitizedMetadata,
+        createdAt: row.createdAt,
+        actor: row.actorUser
+          ? {
+              id: row.actorUser.id,
+              name: row.actorUser.name,
+              email: row.actorUser.email,
+            }
+          : null,
+      };
+    }),
+    nextCursor,
+  };
 }
