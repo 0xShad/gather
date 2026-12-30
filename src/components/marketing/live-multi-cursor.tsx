@@ -95,9 +95,17 @@ function normalizeWord(word: string): string {
   return word.replace(/[.,!?;:]+$/g, "").toLowerCase();
 }
 
+function clamp(value: number, min: number, max: number): number {
+  if (min > max) return min;
+  return Math.min(Math.max(value, min), max);
+}
+
 interface CollaboratorCursorProps {
   target: CollaboratorTarget;
   rect: WordRect;
+  containerWidth: number;
+  containerHeight: number;
+  isCompact: boolean;
   isActive: boolean;
   defaultFlightDurationMs: number;
   showFlightTrace: boolean;
@@ -107,6 +115,9 @@ interface CollaboratorCursorProps {
 function CollaboratorCursor({
   target,
   rect,
+  containerWidth,
+  containerHeight,
+  isCompact,
   isActive,
   defaultFlightDurationMs,
   showFlightTrace,
@@ -114,14 +125,38 @@ function CollaboratorCursor({
 }: CollaboratorCursorProps) {
   const progress = useMotionValue(0);
 
-  const targetX = rect.x + rect.width - 2;
-  const targetY = rect.y + rect.height - 4;
-  const restX = rect.x + rect.width * 0.5 + target.restOffset.x;
-  const restY = rect.y + rect.height * 0.5 + target.restOffset.y;
+  const rawTargetX = rect.x + rect.width - 2;
+  const rawTargetY = rect.y + rect.height - 4;
+  const rawArc = target.flightArc ?? { x: 24, y: -26 };
 
-  const arc = target.flightArc ?? { x: 24, y: -26 };
-  const ctrlX = (restX + targetX) / 2 + arc.x * 2;
-  const ctrlY = (restY + targetY) / 2 + arc.y * 2;
+  let targetX = rawTargetX;
+  let targetY = rawTargetY;
+  let restX = rect.x + rect.width * 0.5 + target.restOffset.x;
+  let restY = rect.y + rect.height * 0.5 + target.restOffset.y;
+  let arc = rawArc;
+
+  if (isCompact && containerWidth > 0) {
+    // Keep cursor pointer + name pill (~76px) safely inside narrow mobile viewports
+    const minX = -6;
+    const maxX = Math.max(minX, containerWidth - 76);
+    const minY = -40;
+    const maxY = containerHeight + 28;
+
+    targetX = clamp(rawTargetX, minX, maxX);
+    targetY = clamp(rawTargetY, minY, maxY);
+    restX = clamp(rect.x + rect.width * 0.5 + target.restOffset.x * 0.28, minX, maxX);
+    restY = clamp(rect.y + rect.height * 0.5 + target.restOffset.y * 0.42, minY, maxY);
+    arc = { x: rawArc.x * 0.5, y: rawArc.y * 0.5 };
+  }
+
+  const rawCtrlX = (restX + targetX) / 2 + arc.x * 2;
+  const rawCtrlY = (restY + targetY) / 2 + arc.y * 2;
+  const ctrlX =
+    isCompact && containerWidth > 0
+      ? clamp(rawCtrlX, -6, Math.max(-6, containerWidth - 76))
+      : rawCtrlX;
+  const ctrlY =
+    isCompact && containerWidth > 0 ? clamp(rawCtrlY, -40, containerHeight + 28) : rawCtrlY;
   const flightDurationSec = (target.flightDurationMs ?? defaultFlightDurationMs) / 1000;
 
   React.useEffect(() => {
@@ -156,7 +191,7 @@ function CollaboratorCursor({
       {shouldShowTrace && !prefersReducedMotion ? (
         <svg
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-20 hidden h-full w-full overflow-visible select-none sm:block"
+          className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible select-none"
         >
           <motion.path
             d={`M ${restX} ${restY} Q ${ctrlX} ${ctrlY} ${targetX} ${targetY}`}
@@ -172,14 +207,17 @@ function CollaboratorCursor({
 
       <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 z-30 hidden select-none sm:block"
+        className="pointer-events-none absolute top-0 left-0 z-30 select-none"
         style={
           prefersReducedMotion
             ? { x: restX - 2.2, y: restY - 1.8, transformOrigin: "2.2px 1.8px" }
             : { x, y, transformOrigin: "2.2px 1.8px" }
         }
         initial={{ opacity: 0 }}
-        animate={{ opacity: prefersReducedMotion ? 0.9 : 1, scale: isActive ? 1.04 : 0.96 }}
+        animate={{
+          opacity: prefersReducedMotion ? 0.9 : 1,
+          scale: isCompact ? (isActive ? 0.94 : 0.86) : isActive ? 1.04 : 0.96,
+        }}
         transition={prefersReducedMotion ? REDUCED_FADE : { duration: 0.2 }}
       >
         <motion.div
@@ -187,10 +225,15 @@ function CollaboratorCursor({
           animate={
             prefersReducedMotion || isActive
               ? { x: 0, y: 0 }
-              : {
-                  x: [0, 7, -5, 4, 0],
-                  y: [0, -6, 4, -3, 0],
-                }
+              : isCompact
+                ? {
+                    x: [0, 4, -3, 2, 0],
+                    y: [0, -4, 3, -2, 0],
+                  }
+                : {
+                    x: [0, 7, -5, 4, 0],
+                    y: [0, -6, 4, -3, 0],
+                  }
           }
           transition={
             prefersReducedMotion || isActive
@@ -207,7 +250,7 @@ function CollaboratorCursor({
           <div className="ml-3.5 -mt-1 flex items-center gap-1.5">
             <span
               style={{ backgroundColor: target.color }}
-              className="inline-block rounded-full px-2.5 py-0.5 text-[11px] leading-tight font-semibold tracking-[-0.01em] text-white shadow-[0_4px_12px_rgba(0,0,0,0.16)]"
+              className="inline-block rounded-full px-2 py-0.5 text-[10px] leading-tight font-semibold tracking-[-0.01em] text-white shadow-[0_4px_12px_rgba(0,0,0,0.16)] sm:px-2.5 sm:text-[11px]"
             >
               {target.label}
             </span>
@@ -252,12 +295,33 @@ export function CollaborativeHeadline({
   const prefersReducedMotion = useReducedMotion();
   const containerRef = React.useRef<HTMLDivElement>(null);
   const wordRefs = React.useRef<Record<string, HTMLSpanElement | null>>({});
-  const [rects, setRects] = React.useState<Record<string, WordRect>>({});
+  const [layout, setLayout] = React.useState<{
+    rects: Record<string, WordRect>;
+    containerWidth: number;
+    containerHeight: number;
+    isCompact: boolean;
+  }>({
+    rects: {},
+    containerWidth: 0,
+    containerHeight: 0,
+    isCompact: false,
+  });
   const [activeIds, setActiveIds] = React.useState<Record<string, boolean>>({});
   const [selfHovered, setSelfHovered] = React.useState(false);
+  const [isTouchDevice, setIsTouchDevice] = React.useState(false);
   const [replayNonce, setReplayNonce] = React.useState(0);
 
-  const isTriggerActive = triggerMode === "load" ? true : Boolean(isTriggered ?? selfHovered);
+  React.useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(hover: none)");
+    setIsTouchDevice(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsTouchDevice(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  const isTriggerActive =
+    triggerMode === "load" || isTouchDevice ? true : Boolean(isTriggered ?? selfHovered);
 
   const staggerMs = motionConfig?.staggerMs ?? 1500;
   const defaultFlightDurationMs = motionConfig?.flightDurationMs ?? 780;
@@ -290,6 +354,11 @@ export function CollaborativeHeadline({
     const container = containerRef.current;
     if (!container) return;
 
+    const containerWidth = container.offsetWidth;
+    const containerHeight = container.offsetHeight;
+    const viewportWidth = typeof window !== "undefined" ? window.innerWidth : containerWidth;
+    const isCompact = viewportWidth < 640;
+
     const next: Record<string, WordRect> = {};
     for (const target of targets) {
       const el = wordRefs.current[target.id];
@@ -301,7 +370,7 @@ export function CollaborativeHeadline({
         height: el.offsetHeight,
       };
     }
-    setRects(next);
+    setLayout({ rects: next, containerWidth, containerHeight, isCompact });
   }, [targets]);
 
   React.useEffect(() => {
@@ -315,11 +384,20 @@ export function CollaborativeHeadline({
       observer.observe(container);
     }
 
+    if (typeof window !== "undefined") {
+      window.addEventListener("resize", measureRects);
+    }
+
     if (typeof document !== "undefined" && document.fonts?.ready) {
       void document.fonts.ready.then(() => measureRects());
     }
 
-    return () => observer?.disconnect();
+    return () => {
+      observer?.disconnect();
+      if (typeof window !== "undefined") {
+        window.removeEventListener("resize", measureRects);
+      }
+    };
   }, [measureRects]);
 
   // Staggered, customizable, looping collaborator timeline
@@ -459,7 +537,7 @@ export function CollaborativeHeadline({
       </h1>
 
       {targets.map((target) => {
-        const rect = rects[target.id];
+        const rect = layout.rects[target.id];
         if (!rect) return null;
 
         return (
@@ -467,6 +545,9 @@ export function CollaborativeHeadline({
             key={target.id}
             target={target}
             rect={rect}
+            containerWidth={layout.containerWidth}
+            containerHeight={layout.containerHeight}
+            isCompact={layout.isCompact}
             isActive={Boolean(activeIds[target.id])}
             defaultFlightDurationMs={defaultFlightDurationMs}
             showFlightTrace={showFlightTrace}
