@@ -17,6 +17,30 @@ export interface RegisterForEventResult {
   };
 }
 
+export interface GuestRegistrationInput {
+  guestName: string;
+  guestEmail: string;
+  referralSource: string;
+  notes?: string;
+}
+
+export interface GuestRegistrationResult {
+  registration: {
+    id: string;
+    eventId: string;
+    status: RegistrationStatus;
+    registeredAt: string;
+    guestName: string | null;
+    guestEmail: string | null;
+  };
+  ticket: {
+    id: string;
+    status: TicketStatus;
+    qrToken: string;
+    issuedAt: string;
+  };
+}
+
 export interface MyRegistrationItem {
   id: string;
   eventId: string;
@@ -144,6 +168,16 @@ export function registerForEvent(eventId: string) {
     {
       method: "POST",
       body: {},
+    }
+  );
+}
+
+export function registerGuestForEvent(eventId: string, input: GuestRegistrationInput) {
+  return request<GuestRegistrationResult>(
+    `/api/v1/public/events/${encodeURIComponent(eventId)}/registrations`,
+    {
+      method: "POST",
+      body: input,
     }
   );
 }
