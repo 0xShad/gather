@@ -6,7 +6,9 @@ import {
   RegistrationStatus,
   TicketStatus,
 } from "@prisma/client";
+import { getEmailProvider } from "@/server/adapters/email";
 import { prisma } from "@/server/db/prisma";
+import { getEnv } from "@/server/env";
 import { safeRecordAuditLog } from "@/server/modules/audit/service";
 import {
   encryptTicketToken,
@@ -26,6 +28,10 @@ const REGISTRATION_MANAGER_ROLES: readonly OrganizationRole[] = ["OWNER", "ADMIN
 
 interface LockedEventRow {
   id: string;
+  title: string;
+  venueName: string;
+  venueAddress: string | null;
+  startsAt: Date;
   status: EventStatus;
   visibility: EventVisibility;
   capacity: number | null;
@@ -33,6 +39,15 @@ interface LockedEventRow {
   registrationClosesAt: Date | null;
   endsAt: Date;
   organizationId: string;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 export interface RegisterForEventResult {
@@ -141,11 +156,25 @@ export async function registerForEvent(
     throw new RegistrationNotFoundError("Event not found.");
   }
 
+  let txOutcome: {
+    result: RegisterForEventResult;
+    eventSummary: {
+      title: string;
+      venueName: string;
+      venueAddress: string | null;
+      startsAt: Date;
+    };
+  };
+
   try {
-    return await prisma.$transaction(async (tx) => {
+    txOutcome = await prisma.$transaction(async (tx) => {
       const lockedRows = await tx.$queryRaw<LockedEventRow[]>`
         SELECT
           id,
+          title,
+          venue_name AS "venueName",
+          venue_address AS "venueAddress",
+          starts_at AS "startsAt",
           status,
           visibility,
           capacity,
@@ -274,7 +303,15 @@ export async function registerForEvent(
         tx
       );
 
-      return { registration, ticket };
+      return {
+        result: { registration, ticket },
+        eventSummary: {
+          title: event.title,
+          venueName: event.venueName,
+          venueAddress: event.venueAddress,
+          startsAt: event.startsAt,
+        },
+      };
     });
   } catch (error) {
     if (isPrismaUniqueViolation(error)) {
@@ -282,6 +319,56 @@ export async function registerForEvent(
     }
     throw error;
   }
+
+  try {
+    const attendee = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, name: true },
+    });
+
+    if (attendee?.email) {
+      const appUrl = (getEnv().NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+      const ticketUrl = `${appUrl}/me/registrations/${txOutcome.result.registration.id}/ticket`;
+      const venue = [txOutcome.eventSummary.venueName, txOutcome.eventSummary.venueAddress]
+        .filter((part): part is string => Boolean(part && part.trim()))
+        .join(", ");
+      const startsAtIso =
+        txOutcome.eventSummary.startsAt instanceof Date
+          ? txOutcome.eventSummary.startsAt.toISOString()
+          : String(txOutcome.eventSummary.startsAt ?? "");
+
+      const eventTitle = txOutcome.eventSummary.title || "Gather Event";
+      const safeTitle = escapeHtml(eventTitle);
+      const safeVenue = escapeHtml(venue || "TBA");
+      const safeName = escapeHtml(attendee.name || "there");
+      const safeStartsAt = escapeHtml(startsAtIso);
+      const safeTicketUrl = escapeHtml(ticketUrl);
+
+      await getEmailProvider().send({
+        to: attendee.email,
+        subject: `Registration confirmed: ${eventTitle}`,
+        text: [
+          `Hi ${attendee.name || "there"},`,
+          "",
+          `You're registered for ${eventTitle}.`,
+          `Starts: ${startsAtIso}`,
+          `Venue: ${venue || "TBA"}`,
+          "",
+          `View your QR pass: ${ticketUrl}`,
+        ].join("\n"),
+        html: [
+          `<p>Hi ${safeName},</p>`,
+          `<p>You're registered for <strong>${safeTitle}</strong>.</p>`,
+          `<p><strong>Starts:</strong> ${safeStartsAt}<br /><strong>Venue:</strong> ${safeVenue}</p>`,
+          `<p><a href="${safeTicketUrl}">View your QR pass</a></p>`,
+        ].join(""),
+      });
+    }
+  } catch {
+    // Email delivery is non-blocking; never fail or roll back registration.
+  }
+
+  return txOutcome.result;
 }
 
 /**
