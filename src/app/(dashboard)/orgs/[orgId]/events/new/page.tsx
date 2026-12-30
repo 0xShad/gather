@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "iconoir-react";
 import { EventForm } from "@/components/events/event-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createEvent, type CreateEventInput } from "@/lib/events-client";
@@ -22,15 +22,15 @@ export default function NewOrgEventPage() {
       <div>
         <Link
           href={`/orgs/${orgId}/events`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to events
+          <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+          <span>Back to events</span>
         </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="mt-2 text-3xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[38px]">
           Create Draft Event
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-[var(--ink-muted)]">
           Configure your event details. You can review and publish it when ready.
         </p>
       </div>

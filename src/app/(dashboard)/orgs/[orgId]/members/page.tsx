@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useParams } from "next/navigation";
-import { UserPlus, Users } from "lucide-react";
+import { Group, UserPlus } from "iconoir-react";
 import { z } from "zod";
 import {
   ApiError,
@@ -18,15 +18,14 @@ import { RoleBadge, ROLE_LABELS } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
+import { Input, inputBaseClasses } from "@/components/ui/input";
 import { FieldError, Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
 
 const ROLES = Object.keys(ROLE_LABELS) as OrgRole[];
 const inviteRoles = ROLES.filter((r) => r !== "OWNER");
 const emailSchema = z.string().trim().email("Enter a valid email address");
-const selectClass =
-  "h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50";
 
 export default function MembersPage() {
   const { orgId } = useParams<{ orgId: string }>();
@@ -35,7 +34,7 @@ export default function MembersPage() {
   const [loading, setLoading] = React.useState(true);
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [notice, setNotice] = React.useState<string | null>(null);
+  const [toast, setToast] = React.useState<ToastMessage | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [attempt, setAttempt] = React.useState(0);
@@ -93,7 +92,11 @@ export default function MembersPage() {
       await inviteMember(orgId, { email: parsed.data, role });
       setInviteOpen(false);
       setEmail("");
-      setNotice(`Invitation sent to ${parsed.data}.`);
+      setToast({
+        id: String(Date.now()),
+        message: `Invitation sent to ${parsed.data}`,
+        kind: "success",
+      });
     } catch (err) {
       setInviteError(err instanceof ApiError ? err.message : "Could not send invitation.");
     } finally {
@@ -107,7 +110,11 @@ export default function MembersPage() {
     try {
       const updated = await updateMember(orgId, m.id, { role: next });
       setMembers((list) => list.map((x) => (x.id === m.id ? { ...x, ...updated, role: next } : x)));
-      setNotice(`Updated role for ${m.email}.`);
+      setToast({
+        id: String(Date.now()),
+        message: `Updated role for ${m.email}`,
+        kind: "success",
+      });
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : "Could not update role.");
     } finally {
@@ -122,7 +129,11 @@ export default function MembersPage() {
     try {
       await removeMember(orgId, removing.id);
       setMembers((list) => list.filter((x) => x.id !== removing.id));
-      setNotice(`Removed ${removing.email}.`);
+      setToast({
+        id: String(Date.now()),
+        message: `Removed ${removing.email}`,
+        kind: "success",
+      });
       setRemoving(null);
     } catch (err) {
       setRemoveError(err instanceof ApiError ? err.message : "Could not remove member.");
@@ -132,11 +143,15 @@ export default function MembersPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Members & Roles</h1>
-          <p className="text-sm text-slate-600">Manage who can access this organization.</p>
+          <h1 className="text-3xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[38px]">
+            Members &amp; Roles
+          </h1>
+          <p className="mt-1 text-sm text-[var(--ink-muted)]">
+            Manage who can access this organization.
+          </p>
         </div>
         <Button
           onClick={() => {
@@ -144,17 +159,17 @@ export default function MembersPage() {
             setInviteOpen(true);
           }}
         >
-          <UserPlus className="h-4 w-4" aria-hidden="true" /> Invite member
+          <UserPlus className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+          <span>Invite member</span>
         </Button>
       </div>
 
-      {notice ? <Alert kind="success">{notice}</Alert> : null}
       {actionError ? <Alert kind="error">{actionError}</Alert> : null}
 
       {loading ? (
-        <div aria-busy="true" aria-label="Loading members" className="space-y-2">
+        <div aria-busy="true" aria-label="Loading members" className="space-y-2.5">
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-12 w-full" />
+            <Skeleton key={i} className="h-14 w-full rounded-[18px]" />
           ))}
         </div>
       ) : error ? (
@@ -168,73 +183,83 @@ export default function MembersPage() {
         </div>
       ) : members.length === 0 ? (
         <EmptyState
-          icon={<Users className="h-10 w-10" aria-hidden="true" />}
+          icon={<Group className="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />}
           title="No members yet"
           description="Invite teammates to collaborate."
         />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th scope="col" className="px-4 py-3">
-                  Member
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Role
-                </th>
-                <th scope="col" className="px-4 py-3 text-right">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {members.map((m) => (
-                <tr key={m.id}>
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-slate-900">{m.name || m.email}</div>
-                    {m.name ? <div className="text-slate-500">{m.email}</div> : null}
-                  </td>
-                  <td className="px-4 py-3">
-                    <RoleBadge role={m.role} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-2">
-                      <label className="sr-only" htmlFor={`role-${m.id}`}>
-                        Change role for {m.email}
-                      </label>
-                      <select
-                        id={`role-${m.id}`}
-                        className={selectClass}
-                        value={m.role}
-                        disabled={busyId === m.id || m.role === "OWNER"}
-                        onChange={(e) => onRoleChange(m, e.target.value as OrgRole)}
-                      >
-                        {ROLES.map((r) => (
-                          <option key={r} value={r} disabled={r === "OWNER" && m.role !== "OWNER"}>
-                            {ROLE_LABELS[r]}
-                          </option>
-                        ))}
-                      </select>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busyId === m.id || m.role === "OWNER"}
-                        onClick={() => {
-                          setRemoveError(null);
-                          setRemoving(m);
-                        }}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                  </td>
+        <div className="overflow-x-auto rounded-[22px] bg-[var(--surface-subtle)] p-2">
+          <div className="overflow-hidden rounded-[18px] bg-[var(--surface-elevated)]">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[var(--border-hairline)] text-[10px] font-semibold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+                <tr>
+                  <th scope="col" className="px-4 py-3">
+                    Member
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Role
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right">
+                    Actions
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-hairline)]">
+                {members.map((m) => (
+                  <tr key={m.id}>
+                    <td className="px-4 py-3.5">
+                      <div className="font-semibold text-[var(--ink-primary)]">
+                        {m.name || m.email}
+                      </div>
+                      {m.name ? (
+                        <div className="text-xs text-[var(--ink-muted)]">{m.email}</div>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <RoleBadge role={m.role} />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center justify-end gap-2">
+                        <label className="sr-only" htmlFor={`role-${m.id}`}>
+                          Change role for {m.email}
+                        </label>
+                        <select
+                          id={`role-${m.id}`}
+                          className="h-9 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 text-xs font-medium text-[var(--ink-primary)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-50"
+                          value={m.role}
+                          disabled={busyId === m.id || m.role === "OWNER"}
+                          onChange={(e) => onRoleChange(m, e.target.value as OrgRole)}
+                        >
+                          {ROLES.map((r) => (
+                            <option
+                              key={r}
+                              value={r}
+                              disabled={r === "OWNER" && m.role !== "OWNER"}
+                            >
+                              {ROLE_LABELS[r]}
+                            </option>
+                          ))}
+                        </select>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busyId === m.id || m.role === "OWNER"}
+                          onClick={() => {
+                            setRemoveError(null);
+                            setRemoving(m);
+                          }}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {cursor ? (
-            <div className="border-t border-slate-100 p-3 text-center">
+            <div className="p-3 text-center">
               <Button variant="ghost" size="sm" loading={loadingMore} onClick={loadMore}>
                 Load more
               </Button>
@@ -247,7 +272,8 @@ export default function MembersPage() {
         open={inviteOpen}
         onClose={() => !inviting && setInviteOpen(false)}
         title="Invite member"
-        description="They’ll receive an email with an expiring invitation link."
+        description="They'll receive an email with an expiring invitation link."
+        icon={<UserPlus className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />}
       >
         <form onSubmit={onInvite} noValidate className="space-y-4">
           {inviteError ? <Alert kind="error">{inviteError}</Alert> : null}
@@ -267,7 +293,7 @@ export default function MembersPage() {
             <Label htmlFor="invite-role">Role</Label>
             <select
               id="invite-role"
-              className={`${selectClass} w-full`}
+              className={inputBaseClasses}
               value={role}
               disabled={inviting}
               onChange={(e) => setRole(e.target.value as OrgRole)}
@@ -312,6 +338,8 @@ export default function MembersPage() {
           </Button>
         </div>
       </Dialog>
+
+      <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

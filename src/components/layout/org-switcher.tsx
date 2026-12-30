@@ -2,8 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Check, ChevronsUpDown, Plus } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Check, NavArrowDown, Plus } from "iconoir-react";
 import type { Organization } from "@/lib/api-client";
+import { ICON_SPRING, REDUCED_FADE } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 
 export function OrgSwitcher({
   organizations,
@@ -16,6 +19,7 @@ export function OrgSwitcher({
 }) {
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
   const current = organizations.find((o) => o.id === currentId);
 
   React.useEffect(() => {
@@ -23,7 +27,9 @@ export function OrgSwitcher({
     const onDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -39,46 +45,79 @@ export function OrgSwitcher({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+        className="flex w-full items-center justify-between gap-2 rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 py-2.5 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
       >
         <span className="truncate">
-          {loading ? "Loading…" : (current?.name ?? "Select organization")}
+          {loading ? "Loading..." : (current?.name ?? "Select organization")}
         </span>
-        <ChevronsUpDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+        <NavArrowDown
+          className={cn(
+            "h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-200",
+            open && "rotate-180"
+          )}
+          strokeWidth={1.8}
+          aria-hidden="true"
+        />
       </button>
-      {open ? (
-        <div className="absolute z-30 mt-1 w-full min-w-56 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-          <ul role="listbox" aria-label="Organizations" className="max-h-64 overflow-auto">
-            {organizations.length === 0 ? (
-              <li className="px-3 py-2 text-sm text-slate-500">No organizations yet</li>
-            ) : (
-              organizations.map((o) => (
-                <li key={o.id} role="option" aria-selected={o.id === currentId}>
-                  <Link
-                    href={`/orgs/${o.id}`}
-                    onClick={() => setOpen(false)}
-                    className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-slate-800 hover:bg-slate-100"
-                  >
-                    <span className="truncate">{o.name}</span>
-                    {o.id === currentId ? (
-                      <Check className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-                    ) : null}
-                  </Link>
-                </li>
-              ))
-            )}
-          </ul>
-          <div className="mt-1 border-t border-slate-100 pt-1">
-            <Link
-              href="/onboarding"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.97 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.97 }}
+            transition={prefersReducedMotion ? REDUCED_FADE : ICON_SPRING}
+            className="absolute z-40 mt-1.5 w-full min-w-56 rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-2 shadow-[var(--shadow-modal)]"
+          >
+            <ul
+              role="listbox"
+              aria-label="Organizations"
+              className="max-h-64 space-y-0.5 overflow-auto"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" /> Create organization
-            </Link>
-          </div>
-        </div>
-      ) : null}
+              {organizations.length === 0 ? (
+                <li className="px-3 py-2 text-xs text-[var(--ink-muted)]">No organizations yet</li>
+              ) : (
+                organizations.map((o) => {
+                  const selected = o.id === currentId;
+                  return (
+                    <li key={o.id} role="option" aria-selected={selected}>
+                      <Link
+                        href={`/orgs/${o.id}`}
+                        onClick={() => setOpen(false)}
+                        className={cn(
+                          "flex items-center justify-between rounded-[12px] px-3 py-2 text-xs font-medium transition-colors",
+                          selected
+                            ? "bg-[var(--surface-subtle)] font-semibold text-[var(--ink-primary)]"
+                            : "text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                        )}
+                      >
+                        <span className="truncate">{o.name}</span>
+                        {selected ? (
+                          <Check
+                            className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]"
+                            strokeWidth={2.5}
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                      </Link>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+            <div className="mt-1.5 border-t border-[var(--border-hairline)] pt-1.5">
+              <Link
+                href="/onboarding"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-[12px] px-3 py-2 text-xs font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-soft)]"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>Create organization</span>
+              </Link>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

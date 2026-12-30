@@ -4,7 +4,7 @@ import * as React from "react";
 import { z } from "zod";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, inputBaseClasses } from "@/components/ui/input";
 import { FieldError, Label } from "@/components/ui/label";
 import type { CreateEventInput, EventItem, EventVisibility } from "@/lib/events-client";
 
@@ -163,11 +163,6 @@ export function EventForm({ initial, submitLabel, onSubmit, disabled = false }: 
     }
   }
 
-  const textareaClass =
-    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50";
-  const selectClass =
-    "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50";
-
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       {formError ? <Alert kind="error">{formError}</Alert> : null}
@@ -211,7 +206,7 @@ export function EventForm({ initial, submitLabel, onSubmit, disabled = false }: 
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Share agenda highlights, speakers, and what attendees should know."
             disabled={disabled || submitting}
-            className={textareaClass}
+            className={inputBaseClasses}
           />
           <FieldError>{fieldErrors.description}</FieldError>
         </div>
@@ -312,7 +307,7 @@ export function EventForm({ initial, submitLabel, onSubmit, disabled = false }: 
             value={visibility}
             onChange={(e) => setVisibility(e.target.value as EventVisibility)}
             disabled={disabled || submitting}
-            className={selectClass}
+            className={inputBaseClasses}
           >
             <option value="PUBLIC">Public (listed in discovery)</option>
             <option value="UNLISTED">Unlisted (direct link only)</option>

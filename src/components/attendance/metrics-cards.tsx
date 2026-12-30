@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { motion, useReducedMotion } from "motion/react";
+import { Alert } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PROGRESS_SPRING, REDUCED_INSTANT } from "@/lib/motion";
 import type { EventAnalyticsSummary } from "@/lib/attendance-client";
 
 interface MetricsCardsProps {
@@ -12,30 +14,27 @@ interface MetricsCardsProps {
 }
 
 export function MetricsCards({ summary, loading = false, error = null }: MetricsCardsProps) {
+  const prefersReducedMotion = useReducedMotion();
+
   if (loading && !summary) {
     return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true">
+      <div
+        className="grid grid-cols-2 gap-4 rounded-[22px] bg-[var(--surface-subtle)] p-5 lg:grid-cols-4"
+        aria-busy="true"
+      >
         {Array.from({ length: 4 }).map((_, idx) => (
-          <Card key={idx}>
-            <CardHeader className="pb-2">
-              <Skeleton className="h-4 w-24" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-8 w-16" />
-              <Skeleton className="mt-2 h-3 w-32" />
-            </CardContent>
-          </Card>
+          <div key={idx} className="space-y-2">
+            <Skeleton className="h-3 w-20 bg-[var(--surface-elevated)]" />
+            <Skeleton className="h-7 w-16 bg-[var(--surface-elevated)]" />
+            <Skeleton className="h-3 w-28 bg-[var(--surface-elevated)]" />
+          </div>
         ))}
       </div>
     );
   }
 
   if (error && !summary) {
-    return (
-      <Card className="border-destructive/40 bg-destructive/5">
-        <CardContent className="py-4 text-sm text-destructive">{error}</CardContent>
-      </Card>
-    );
+    return <Alert kind="error">{error}</Alert>;
   }
 
   if (!summary) return null;
@@ -48,84 +47,84 @@ export function MetricsCards({ summary, loading = false, error = null }: Metrics
   const attendancePct = Math.round(summary.attendanceRate);
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">Registrations</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold tracking-tight">{summary.totalRegistrations}</div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {summary.capacity !== null
-              ? `of ${summary.capacity} total capacity`
-              : "Unlimited capacity"}
-          </p>
-        </CardContent>
-      </Card>
+    <div className="grid grid-cols-2 gap-y-4 rounded-[22px] bg-[var(--surface-subtle)] py-4 lg:grid-cols-4 lg:gap-y-0">
+      <div className="flex flex-col gap-1 pr-4 pl-5 lg:border-r lg:border-[var(--border-hairline)]">
+        <span className="text-[9px] font-semibold tracking-[1.08px] text-[var(--ink-muted)] uppercase">
+          Registrations
+        </span>
+        <span className="font-mono text-[23px] leading-[1.2] font-semibold tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums">
+          {summary.totalRegistrations}
+        </span>
+        <span className="text-[11px] text-[var(--ink-muted)]">
+          {summary.capacity !== null
+            ? `of ${summary.capacity} total capacity`
+            : "Unlimited capacity"}
+        </span>
+      </div>
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">Checked-In</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold tracking-tight">{summary.checkedInCount}</div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {summary.totalRegistrations > 0
-              ? `${Math.max(0, summary.totalRegistrations - summary.checkedInCount)} pending arrival`
-              : "No registrations yet"}
-          </p>
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-1 pr-4 pl-5 lg:border-r lg:border-[var(--border-hairline)]">
+        <span className="text-[9px] font-semibold tracking-[1.08px] text-[var(--ink-muted)] uppercase">
+          Checked-In
+        </span>
+        <span className="font-mono text-[23px] leading-[1.2] font-semibold tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums">
+          {summary.checkedInCount}
+        </span>
+        <span className="text-[11px] text-[var(--ink-muted)]">
+          {summary.totalRegistrations > 0
+            ? `${Math.max(0, summary.totalRegistrations - summary.checkedInCount)} pending arrival`
+            : "No registrations yet"}
+        </span>
+      </div>
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">
-            Attendance Rate
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold tracking-tight">{attendancePct}%</div>
-          <p className="mt-1 text-xs text-muted-foreground">Checked-in vs. registered</p>
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-1 pr-4 pl-5 lg:border-r lg:border-[var(--border-hairline)]">
+        <span className="text-[9px] font-semibold tracking-[1.08px] text-[var(--ink-muted)] uppercase">
+          Attendance Rate
+        </span>
+        <span className="font-mono text-[23px] leading-[1.2] font-semibold tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums">
+          {attendancePct}%
+        </span>
+        <span className="text-[11px] text-[var(--ink-muted)]">Checked-in vs. registered</span>
+      </div>
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">
-            Remaining Capacity
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {summary.remainingCapacity !== null ? (
-            <>
-              <div className="flex items-baseline justify-between">
-                <span className="text-2xl font-bold tracking-tight">
-                  {summary.remainingCapacity}
-                </span>
-                <span className="text-xs text-muted-foreground">{capacityUsedPct}% full</span>
-              </div>
-              <div
-                className="mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary"
-                role="progressbar"
-                aria-valuenow={capacityUsedPct}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label="Event capacity used"
-              >
-                <div
-                  className="h-full bg-primary transition-all duration-300"
-                  style={{ width: `${capacityUsedPct}%` }}
-                />
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="text-2xl font-bold tracking-tight">Unlimited</div>
-              <p className="mt-1 text-xs text-muted-foreground">No capacity limit set</p>
-            </>
-          )}
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-1 pr-4 pl-5">
+        <span className="text-[9px] font-semibold tracking-[1.08px] text-[var(--ink-muted)] uppercase">
+          Remaining Capacity
+        </span>
+        {summary.remainingCapacity !== null ? (
+          <>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-mono text-[23px] leading-[1.2] font-semibold tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums">
+                {summary.remainingCapacity}
+              </span>
+              <span className="font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
+                {capacityUsedPct}% full
+              </span>
+            </div>
+            <div
+              className="mt-1 h-[5px] w-full overflow-hidden rounded-[4px] bg-[var(--surface-muted)]"
+              role="progressbar"
+              aria-valuenow={capacityUsedPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Event capacity used"
+            >
+              <motion.div
+                initial={prefersReducedMotion ? false : { width: 0 }}
+                animate={{ width: `${capacityUsedPct}%` }}
+                transition={prefersReducedMotion ? REDUCED_INSTANT : PROGRESS_SPRING}
+                className="h-full rounded-[4px] bg-[var(--accent-primary)]"
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="text-[23px] leading-[1.2] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
+              Unlimited
+            </span>
+            <span className="text-[11px] text-[var(--ink-muted)]">No capacity limit set</span>
+          </>
+        )}
+      </div>
     </div>
   );
 }

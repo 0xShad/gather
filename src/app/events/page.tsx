@@ -2,13 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Calendar, Search } from "lucide-react";
+import { Calendar } from "iconoir-react";
 import { EventCard } from "@/components/events/event-card";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
+import { SearchPillInput } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ThemeToggle } from "@/components/theme/theme-provider";
+import { SoundToggle } from "@/components/sound/sound-provider";
 import { listPublicEvents, type EventItem } from "@/lib/events-client";
 
 export default function PublicEventsPage() {
@@ -67,61 +69,74 @@ export default function PublicEventsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link href="/" className="text-lg font-bold tracking-tight text-slate-900">
-            Gather
+    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+      <header className="glass-surface sticky top-0 z-30 border-b border-[var(--border-hairline)]">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/gather_icon.png"
+              alt="Gather"
+              width={24}
+              height={24}
+              className="h-6 w-6 rounded-[6px] object-cover"
+            />
+            <span className="text-[16px] font-bold tracking-[-0.03em] text-[var(--ink-primary)]">
+              Gather
+            </span>
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <SoundToggle />
             <Link
-              href="/sign-in"
-              className="text-sm font-medium text-slate-600 hover:text-slate-900"
+              href="/me/registrations"
+              className="hidden rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] sm:inline-flex"
             >
+              My Tickets
+            </Link>
+            <Link href="/login" className={buttonClasses("primary", "sm", "rounded-full")}>
               Sign in
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-8 pb-16 sm:px-6">
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            <p className="text-[10px] font-semibold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+              Public Directory
+            </p>
+            <h1 className="mt-1 text-3xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[38px]">
               Discover Events
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[var(--ink-muted)]">
               Browse upcoming workshops, summits, and community gatherings.
             </p>
           </div>
 
           <form onSubmit={handleSearchSubmit} className="flex w-full gap-2 sm:w-auto">
-            <div className="relative flex-1 sm:w-64">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                aria-hidden="true"
-              />
-              <Input
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search events..."
-                aria-label="Search events"
-                className="pl-9"
-              />
-            </div>
-            <Button type="submit" variant="secondary">
+            <SearchPillInput
+              value={searchInput}
+              onChange={setSearchInput}
+              onClear={() => setQuery("")}
+              placeholder="Search events..."
+              aria-label="Search events"
+              className="w-full sm:w-72"
+            />
+            <Button type="submit" variant="secondary" className="rounded-full">
               Search
             </Button>
           </form>
         </div>
 
         <div className="mb-6 flex items-center justify-between">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--ink-secondary)]">
             <input
               type="checkbox"
               checked={upcomingOnly}
               onChange={(e) => setUpcomingOnly(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
+              className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
             />
             Upcoming events only
           </label>
@@ -132,7 +147,7 @@ export default function PublicEventsPage() {
                 setSearchInput("");
                 setQuery("");
               }}
-              className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+              className="text-xs font-semibold text-[var(--accent-ink)] hover:underline"
             >
               Clear search
             </button>
@@ -151,14 +166,14 @@ export default function PublicEventsPage() {
         ) : null}
 
         {loading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-48 w-full rounded-xl" />
+              <Skeleton key={idx} className="h-48 w-full rounded-[22px]" />
             ))}
           </div>
         ) : events.length === 0 ? (
           <EmptyState
-            icon={<Calendar className="h-8 w-8" aria-hidden="true" />}
+            icon={<Calendar className="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />}
             title="No events found"
             description={
               query
@@ -168,7 +183,7 @@ export default function PublicEventsPage() {
           />
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {events.map((ev) => (
                 <EventCard key={ev.id} event={ev} href={`/events/${ev.id}`} />
               ))}

@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2 } from "lucide-react";
+import { Building } from "iconoir-react";
 import { listOrganizations, type Organization } from "@/lib/api-client";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -32,6 +32,20 @@ export default function OrgsPage() {
 
   return (
     <main className="mx-auto max-w-xl px-4 py-16">
+      <Link href="/" className="mb-8 inline-flex items-center gap-2.5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/gather_icon.png"
+          alt="Gather"
+          width={24}
+          height={24}
+          className="h-6 w-6 rounded-[6px] object-cover"
+        />
+        <span className="text-[18px] font-bold tracking-[-0.03em] text-[var(--ink-primary)]">
+          Gather
+        </span>
+      </Link>
+
       {error ? (
         <div className="space-y-3">
           <Alert kind="error" title="Could not load organizations">
@@ -54,8 +68,8 @@ export default function OrgsPage() {
         </div>
       ) : (
         <EmptyState
-          icon={<Building2 className="h-10 w-10" aria-hidden="true" />}
-          title="You don’t belong to an organization yet"
+          icon={<Building className="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />}
+          title="You don't belong to an organization yet"
           description="Create one to start managing events, or accept an invitation sent to your email."
           action={
             <Link href="/onboarding" className={buttonClasses("primary")}>
