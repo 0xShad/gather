@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import { EventStatus, OrganizationRole, Prisma } from "@prisma/client";
 import { prisma } from "@/server/db/prisma";
+import { invalidatePublicEventCache } from "./cache";
 import {
   EventConflictError,
   EventForbiddenError,
@@ -435,7 +436,9 @@ export async function updateEvent(
       select: eventSelect,
     });
 
-    return toEventDto(updated);
+    const updatedDto = toEventDto(updated);
+    invalidatePublicEventCache(updatedDto.id);
+    return updatedDto;
   } catch (error) {
     if (isPrismaUniqueViolation(error)) {
       throw new EventConflictError("An event with this slug already exists in the organization.");
@@ -505,7 +508,9 @@ export async function publishEvent(userId: string, eventId: string): Promise<Eve
     select: eventSelect,
   });
 
-  return toEventDto(published);
+  const publishedDto = toEventDto(published);
+  invalidatePublicEventCache(publishedDto.id);
+  return publishedDto;
 }
 
 export async function cancelEvent(userId: string, eventId: string): Promise<EventDto> {
@@ -557,7 +562,9 @@ export async function cancelEvent(userId: string, eventId: string): Promise<Even
     return updatedEvent;
   });
 
-  return toEventDto(canceled);
+  const canceledDto = toEventDto(canceled);
+  invalidatePublicEventCache(canceledDto.id);
+  return canceledDto;
 }
 
 export async function listPublicEvents(
