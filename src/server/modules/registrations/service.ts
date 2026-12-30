@@ -22,7 +22,7 @@ import {
   RegistrationNotFoundError,
   RegistrationValidationError,
 } from "./errors";
-import { listMyRegistrationsQuerySchema, uuidParamSchema } from "./schemas";
+import { guestRegisterSchema, listMyRegistrationsQuerySchema, uuidParamSchema } from "./schemas";
 
 const REGISTRATION_MANAGER_ROLES: readonly OrganizationRole[] = ["OWNER", "ADMIN", "ORGANIZER"];
 
@@ -64,6 +64,23 @@ export interface RegisterForEventResult {
   };
 }
 
+export interface GuestRegisterResult {
+  registration: {
+    id: string;
+    eventId: string;
+    status: RegistrationStatus;
+    registeredAt: Date;
+    guestName: string | null;
+    guestEmail: string | null;
+  };
+  ticket: {
+    id: string;
+    status: TicketStatus;
+    qrToken: string;
+    issuedAt: Date;
+  };
+}
+
 export interface MyRegistrationItemDto {
   id: string;
   eventId: string;
@@ -100,7 +117,7 @@ export interface PaginatedMyRegistrationsResult {
 export interface RegistrationDetailsDto {
   id: string;
   eventId: string;
-  attendeeUserId: string;
+  attendeeUserId: string | null;
   status: RegistrationStatus;
   registeredAt: Date;
   event: {
@@ -372,6 +389,242 @@ export async function registerForEvent(
 }
 
 /**
+ * Registers an unauthenticated guest for a public or unlisted event inside a
+ * row-locked transaction and issues a single opaque AES-256-GCM encrypted QR ticket.
+ * Returns the raw `qrToken` once so the client can immediately render a scannable pass.
+ */
+export async function registerGuestForEvent(
+  eventId: string,
+  input: unknown,
+  requestId?: string
+): Promise<GuestRegisterResult> {
+  if (!isUuid(eventId)) {
+    throw new RegistrationNotFoundError("Event not found.");
+  }
+
+  const parsed = guestRegisterSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new RegistrationValidationError(
+      "Invalid guest registration payload.",
+      parsed.error.flatten()
+    );
+  }
+
+  const { guestName, guestEmail, referralSource, notes } = parsed.data;
+
+  let txOutcome: {
+    result: GuestRegisterResult;
+    eventSummary: {
+      title: string;
+      venueName: string;
+      venueAddress: string | null;
+      startsAt: Date;
+    };
+  };
+
+  try {
+    txOutcome = await prisma.$transaction(async (tx) => {
+      const lockedRows = await tx.$queryRaw<LockedEventRow[]>`
+        SELECT
+          id,
+          title,
+          venue_name AS "venueName",
+          venue_address AS "venueAddress",
+          starts_at AS "startsAt",
+          status,
+          visibility,
+          capacity,
+          registration_opens_at AS "registrationOpensAt",
+          registration_closes_at AS "registrationClosesAt",
+          ends_at AS "endsAt",
+          organization_id AS "organizationId"
+        FROM events
+        WHERE id = ${eventId}::uuid
+        FOR UPDATE
+      `;
+
+      const event = lockedRows[0];
+      if (!event) {
+        throw new RegistrationNotFoundError("Event not found.");
+      }
+
+      if (event.visibility !== "PUBLIC" && event.visibility !== "UNLISTED") {
+        throw new RegistrationNotFoundError("Event not found.");
+      }
+
+      if (event.status === "CANCELED" || event.status === "COMPLETED") {
+        throw new RegistrationConflictError(
+          `Registration is unavailable because the event is ${event.status.toLowerCase()}.`
+        );
+      }
+
+      if (event.status !== "PUBLISHED") {
+        throw new RegistrationNotFoundError("Event not found.");
+      }
+
+      const now = new Date();
+      if (event.registrationOpensAt && now < event.registrationOpensAt) {
+        throw new RegistrationConflictError("Registration has not opened yet.");
+      }
+      if (event.registrationClosesAt && now > event.registrationClosesAt) {
+        throw new RegistrationConflictError("Registration has closed.");
+      }
+      if (now > event.endsAt) {
+        throw new RegistrationConflictError("Registration is closed because the event has ended.");
+      }
+
+      const existing = await tx.registration.findUnique({
+        where: {
+          eventId_guestEmail: {
+            eventId,
+            guestEmail,
+          },
+        },
+        select: { id: true, status: true },
+      });
+
+      if (existing?.status === "REGISTERED") {
+        throw new AlreadyRegisteredError("This email is already registered for this event.");
+      }
+
+      if (event.capacity !== null) {
+        const registeredCount = await tx.registration.count({
+          where: {
+            eventId,
+            status: "REGISTERED",
+          },
+        });
+        if (registeredCount >= event.capacity) {
+          throw new EventFullError();
+        }
+      }
+
+      const registration = await tx.registration.create({
+        data: {
+          eventId,
+          attendeeUserId: null,
+          guestName,
+          guestEmail,
+          referralSource,
+          guestNotes: notes ?? null,
+          status: "REGISTERED",
+        },
+        select: {
+          id: true,
+          eventId: true,
+          status: true,
+          registeredAt: true,
+          guestName: true,
+          guestEmail: true,
+        },
+      });
+
+      const rawToken = generateOpaqueTicketToken();
+      const tokenHash = hashTicketToken(rawToken);
+      const encryptedToken = encryptTicketToken(rawToken);
+
+      const ticket = await tx.ticket.create({
+        data: {
+          registrationId: registration.id,
+          tokenHash,
+          encryptedToken,
+          status: "ACTIVE",
+        },
+        select: {
+          id: true,
+          status: true,
+          issuedAt: true,
+        },
+      });
+
+      await safeRecordAuditLog(
+        {
+          organizationId: event.organizationId,
+          eventId: event.id,
+          actorUserId: null,
+          action: "registration.guest_created",
+          targetType: "Registration",
+          targetId: registration.id,
+          requestId: requestId ?? null,
+          metadata: {
+            ticketId: ticket.id,
+            status: registration.status,
+            referralSource,
+          },
+        },
+        tx
+      );
+
+      return {
+        result: {
+          registration,
+          ticket: {
+            id: ticket.id,
+            status: ticket.status,
+            qrToken: rawToken,
+            issuedAt: ticket.issuedAt,
+          },
+        },
+        eventSummary: {
+          title: event.title,
+          venueName: event.venueName,
+          venueAddress: event.venueAddress,
+          startsAt: event.startsAt,
+        },
+      };
+    });
+  } catch (error) {
+    if (isPrismaUniqueViolation(error)) {
+      throw new AlreadyRegisteredError("This email is already registered for this event.");
+    }
+    throw error;
+  }
+
+  try {
+    const appUrl = (getEnv().NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+    const eventUrl = `${appUrl}/events/${eventId}`;
+    const venue = [txOutcome.eventSummary.venueName, txOutcome.eventSummary.venueAddress]
+      .filter((part): part is string => Boolean(part && part.trim()))
+      .join(", ");
+    const startsAtIso =
+      txOutcome.eventSummary.startsAt instanceof Date
+        ? txOutcome.eventSummary.startsAt.toISOString()
+        : String(txOutcome.eventSummary.startsAt ?? "");
+
+    const eventTitle = txOutcome.eventSummary.title || "Gather Event";
+    const safeTitle = escapeHtml(eventTitle);
+    const safeVenue = escapeHtml(venue || "TBA");
+    const safeName = escapeHtml(guestName || "there");
+    const safeStartsAt = escapeHtml(startsAtIso);
+    const safeEventUrl = escapeHtml(eventUrl);
+
+    await getEmailProvider().send({
+      to: guestEmail,
+      subject: `Registration confirmed: ${eventTitle}`,
+      text: [
+        `Hi ${guestName || "there"},`,
+        "",
+        `You're registered for ${eventTitle}.`,
+        `Starts: ${startsAtIso}`,
+        `Venue: ${venue || "TBA"}`,
+        "",
+        `Your QR pass was issued on screen when you registered. Event details: ${eventUrl}`,
+      ].join("\n"),
+      html: [
+        `<p>Hi ${safeName},</p>`,
+        `<p>You're registered for <strong>${safeTitle}</strong>.</p>`,
+        `<p><strong>Starts:</strong> ${safeStartsAt}<br /><strong>Venue:</strong> ${safeVenue}</p>`,
+        `<p>Your QR pass was issued on screen when you registered. <a href="${safeEventUrl}">View event details</a></p>`,
+      ].join(""),
+    });
+  } catch {
+    // Email delivery is non-blocking; never fail or roll back registration.
+  }
+
+  return txOutcome.result;
+}
+
+/**
  * Lists the authenticated user's registrations with cursor pagination.
  * Never returns raw or encrypted ticket tokens.
  */
@@ -490,7 +743,7 @@ export async function getRegistrationById(
     throw new RegistrationNotFoundError("Registration not found.");
   }
 
-  if (registration.attendeeUserId !== userId) {
+  if (!registration.attendeeUserId || registration.attendeeUserId !== userId) {
     const membership = await prisma.organizationMember.findUnique({
       where: {
         organizationId_userId: {
@@ -566,7 +819,7 @@ export async function cancelRegistration(
       },
     });
 
-    if (!registration || registration.attendeeUserId !== userId) {
+    if (!registration || !registration.attendeeUserId || registration.attendeeUserId !== userId) {
       throw new RegistrationNotFoundError("Registration not found.");
     }
 

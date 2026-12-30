@@ -89,7 +89,12 @@ export async function getTicketForOwner(
     },
   });
 
-  if (!registration || registration.attendeeUserId !== userId || !registration.ticket) {
+  if (
+    !registration ||
+    !registration.attendeeUserId ||
+    registration.attendeeUserId !== userId ||
+    !registration.ticket
+  ) {
     throw new TicketNotFoundError("Ticket not found.");
   }
 

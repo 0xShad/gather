@@ -100,6 +100,7 @@ export async function getEventAnalyticsSummary(
             select: {
               registration: {
                 select: {
+                  guestName: true,
                   attendee: {
                     select: {
                       name: true,
@@ -120,7 +121,8 @@ export async function getEventAnalyticsSummary(
 
   const recentCheckIns: RecentCheckInDto[] = recentCheckInRows.map((row) => ({
     id: row.id,
-    attendeeName: row.ticket.registration.attendee.name,
+    attendeeName:
+      row.ticket.registration.attendee?.name ?? row.ticket.registration.guestName ?? "Guest",
     checkedInAt: row.checkedInAt.toISOString(),
   }));
 
@@ -175,6 +177,8 @@ export async function exportEventAttendeesCsv(
       id: true,
       status: true,
       registeredAt: true,
+      guestName: true,
+      guestEmail: true,
       attendee: {
         select: {
           name: true,
@@ -201,8 +205,8 @@ export async function exportEventAttendeesCsv(
     const checkedInAt = row.ticket?.checkIn?.checkedInAt ?? null;
     return {
       registrationId: row.id,
-      attendeeName: row.attendee.name,
-      attendeeEmail: row.attendee.email,
+      attendeeName: row.attendee?.name ?? row.guestName ?? "Guest",
+      attendeeEmail: row.attendee?.email ?? row.guestEmail ?? "",
       registrationStatus: row.status,
       registeredAt: row.registeredAt.toISOString(),
       ticketStatus: row.ticket?.status ?? "NONE",

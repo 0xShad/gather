@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +15,7 @@ import {
 } from "iconoir-react";
 import { toast } from "sonner";
 import { EventStatusBadge } from "@/components/events/event-status-badge";
+import { GuestRegisterModal } from "@/components/events/guest-register-modal";
 import { TimezoneDate } from "@/components/events/timezone-date";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -23,10 +23,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
-import { ApiError } from "@/lib/api-client";
+import { ApiError, getMe } from "@/lib/api-client";
 import { getEvent, type EventItem } from "@/lib/events-client";
 import { downloadEventIcs } from "@/lib/ics";
-import { registerForEvent, type RegisterForEventResult } from "@/lib/tickets-client";
+import {
+  registerForEvent,
+  type GuestRegistrationResult,
+  type RegisterForEventResult,
+} from "@/lib/tickets-client";
 
 export interface PublicEventDetailClientProps {
   eventId: string;
@@ -37,15 +41,29 @@ export function PublicEventDetailClient({
   eventId,
   initialEvent = null,
 }: PublicEventDetailClientProps) {
-  const router = useRouter();
   const [event, setEvent] = React.useState<EventItem | null>(initialEvent);
   const [loading, setLoading] = React.useState(!initialEvent);
   const [error, setError] = React.useState<string | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = React.useState<boolean | null>(null);
 
   const [submitting, setSubmitting] = React.useState(false);
   const [regResult, setRegResult] = React.useState<RegisterForEventResult | null>(null);
+  const [guestRegResult, setGuestRegResult] = React.useState<GuestRegistrationResult | null>(null);
+  const [guestModalOpen, setGuestModalOpen] = React.useState(false);
   const [alreadyRegistered, setAlreadyRegistered] = React.useState(false);
   const [regError, setRegError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const ctrl = new AbortController();
+    getMe(ctrl.signal)
+      .then(() => {
+        if (!ctrl.signal.aborted) setIsAuthenticated(true);
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setIsAuthenticated(false);
+      });
+    return () => ctrl.abort();
+  }, []);
 
   React.useEffect(() => {
     if (initialEvent) {
@@ -80,11 +98,22 @@ export function PublicEventDetailClient({
   const isCancelled = event?.status === "CANCELED";
   const isFull = remaining <= 0;
   const canRegister = Boolean(
-    event && event.status === "PUBLISHED" && !isFull && !regResult && !alreadyRegistered
+    event &&
+    event.status === "PUBLISHED" &&
+    !isFull &&
+    !regResult &&
+    !guestRegResult &&
+    !alreadyRegistered
   );
 
   async function handleRegister() {
     if (!event || submitting) return;
+
+    if (isAuthenticated === false) {
+      setGuestModalOpen(true);
+      return;
+    }
+
     setSubmitting(true);
     setRegError(null);
     setAlreadyRegistered(false);
@@ -109,7 +138,8 @@ export function PublicEventDetailClient({
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 401) {
-          router.push(`/login?next=${encodeURIComponent(`/events/${event.id}`)}`);
+          setIsAuthenticated(false);
+          setGuestModalOpen(true);
           return;
         }
         if (err.code === "ALREADY_REGISTERED") {
@@ -343,6 +373,20 @@ export function PublicEventDetailClient({
                         />
                       </Link>
                     </div>
+                  ) : guestRegResult ? (
+                    <div className="space-y-3">
+                      <Alert kind="success" title="You're registered!">
+                        Your instant QR pass has been issued.
+                      </Alert>
+                      <Button
+                        type="button"
+                        className="w-full"
+                        onClick={() => setGuestModalOpen(true)}
+                      >
+                        <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                        <span>View QR Pass</span>
+                      </Button>
+                    </div>
                   ) : alreadyRegistered ? (
                     <div className="space-y-3">
                       <Alert kind="info" title="Already registered">
@@ -357,21 +401,35 @@ export function PublicEventDetailClient({
                       </Link>
                     </div>
                   ) : (
-                    <Button
-                      className="w-full"
-                      loading={submitting}
-                      disabled={!canRegister}
-                      onClick={handleRegister}
-                    >
-                      <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                      <span>
-                        {isCancelled
-                          ? "Event Cancelled"
-                          : isFull
-                            ? "Sold Out"
-                            : "Register for Event"}
-                      </span>
-                    </Button>
+                    <div className="space-y-2">
+                      <Button
+                        className="w-full"
+                        loading={submitting}
+                        disabled={!canRegister}
+                        onClick={handleRegister}
+                      >
+                        <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                        <span>
+                          {isCancelled
+                            ? "Event Cancelled"
+                            : isFull
+                              ? "Sold Out"
+                              : isAuthenticated
+                                ? "Register for Event"
+                                : "Join Event"}
+                        </span>
+                      </Button>
+                      {isAuthenticated === false && canRegister ? (
+                        <p className="text-center text-xs text-[var(--ink-muted)]">
+                          <Link
+                            href={`/login?next=${encodeURIComponent(`/events/${event.id}`)}`}
+                            className="font-medium text-[var(--accent-ink)] hover:underline"
+                          >
+                            Sign in to register with your account
+                          </Link>
+                        </p>
+                      ) : null}
+                    </div>
                   )}
 
                   {regError ? <Alert kind="error">{regError}</Alert> : null}
@@ -396,6 +454,31 @@ export function PublicEventDetailClient({
           </div>
         )}
       </main>
+
+      {event ? (
+        <GuestRegisterModal
+          open={guestModalOpen}
+          onClose={() => setGuestModalOpen(false)}
+          event={event}
+          initialResult={guestRegResult}
+          onSuccess={(result) => {
+            setGuestRegResult(result);
+            setEvent((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    registeredCount:
+                      prev.registeredCount !== undefined ? prev.registeredCount + 1 : undefined,
+                    remainingSlots:
+                      prev.remainingSlots !== undefined
+                        ? Math.max(0, prev.remainingSlots - 1)
+                        : undefined,
+                  }
+                : prev
+            );
+          }}
+        />
+      ) : null}
     </div>
   );
 }
