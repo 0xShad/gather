@@ -1,0 +1,428 @@
+import {
+  EventStatus,
+  EventVisibility,
+  OrganizationRole,
+  Prisma,
+  RegistrationStatus,
+  TicketStatus,
+} from "@prisma/client";
+import { prisma } from "@/server/db/prisma";
+import { safeRecordAuditLog } from "@/server/modules/audit/service";
+import {
+  encryptTicketToken,
+  generateOpaqueTicketToken,
+  hashTicketToken,
+} from "@/server/modules/tickets/crypto";
+import {
+  AlreadyRegisteredError,
+  EventFullError,
+  RegistrationConflictError,
+  RegistrationNotFoundError,
+  RegistrationValidationError,
+} from "./errors";
+import { listMyRegistrationsQuerySchema, uuidParamSchema } from "./schemas";
+
+const REGISTRATION_MANAGER_ROLES: readonly OrganizationRole[] = ["OWNER", "ADMIN", "ORGANIZER"];
+
+interface LockedEventRow {
+  id: string;
+  status: EventStatus;
+  visibility: EventVisibility;
+  capacity: number | null;
+  registrationOpensAt: Date | null;
+  registrationClosesAt: Date | null;
+  endsAt: Date;
+  organizationId: string;
+}
+
+export interface RegisterForEventResult {
+  registration: {
+    id: string;
+    eventId: string;
+    status: RegistrationStatus;
+    registeredAt: Date;
+  };
+  ticket: {
+    id: string;
+    status: TicketStatus;
+    issuedAt: Date;
+  };
+}
+
+export interface MyRegistrationItemDto {
+  id: string;
+  eventId: string;
+  status: RegistrationStatus;
+  registeredAt: Date;
+  event: {
+    id: string;
+    title: string;
+    slug: string;
+    venueName: string;
+    startsAt: Date;
+    endsAt: Date;
+    status: EventStatus;
+    visibility: EventVisibility;
+    organization: {
+      id: string;
+      name: string;
+      slug: string;
+    };
+  };
+  ticket: {
+    id: string;
+    status: TicketStatus;
+    issuedAt: Date;
+    expiresAt: Date | null;
+  } | null;
+}
+
+export interface PaginatedMyRegistrationsResult {
+  items: MyRegistrationItemDto[];
+  nextCursor: string | null;
+}
+
+export interface RegistrationDetailsDto {
+  id: string;
+  eventId: string;
+  attendeeUserId: string;
+  status: RegistrationStatus;
+  registeredAt: Date;
+  event: {
+    id: string;
+    organizationId: string;
+    title: string;
+    slug: string;
+    venueName: string;
+    startsAt: Date;
+    endsAt: Date;
+    status: EventStatus;
+    visibility: EventVisibility;
+    organization: {
+      id: string;
+      name: string;
+      slug: string;
+    };
+  };
+  ticket: {
+    id: string;
+    status: TicketStatus;
+    issuedAt: Date;
+    expiresAt: Date | null;
+  } | null;
+}
+
+function isUuid(value: string): boolean {
+  return uuidParamSchema.safeParse(value).success;
+}
+
+function isPrismaUniqueViolation(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    return error.code === "P2002";
+  }
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2002"
+  );
+}
+
+/**
+ * Registers an authenticated user for an event inside a row-locked transaction
+ * and issues a single opaque AES-256-GCM encrypted QR ticket.
+ */
+export async function registerForEvent(
+  userId: string,
+  eventId: string,
+  requestId?: string
+): Promise<RegisterForEventResult> {
+  if (!isUuid(eventId)) {
+    throw new RegistrationNotFoundError("Event not found.");
+  }
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const lockedRows = await tx.$queryRaw<LockedEventRow[]>`
+        SELECT
+          id,
+          status,
+          visibility,
+          capacity,
+          registration_opens_at AS "registrationOpensAt",
+          registration_closes_at AS "registrationClosesAt",
+          ends_at AS "endsAt",
+          organization_id AS "organizationId"
+        FROM events
+        WHERE id = ${eventId}::uuid
+        FOR UPDATE
+      `;
+
+      const event = lockedRows[0];
+      if (!event) {
+        throw new RegistrationNotFoundError("Event not found.");
+      }
+
+      if (event.visibility === "PRIVATE") {
+        const membership = await tx.organizationMember.findUnique({
+          where: {
+            organizationId_userId: {
+              organizationId: event.organizationId,
+              userId,
+            },
+          },
+          select: { status: true },
+        });
+        if (!membership || membership.status !== "ACTIVE") {
+          throw new RegistrationNotFoundError("Event not found.");
+        }
+      }
+
+      if (event.status === "CANCELED" || event.status === "COMPLETED") {
+        throw new RegistrationConflictError(
+          `Registration is unavailable because the event is ${event.status.toLowerCase()}.`
+        );
+      }
+
+      if (event.status !== "PUBLISHED") {
+        throw new RegistrationNotFoundError("Event not found.");
+      }
+
+      const now = new Date();
+      if (event.registrationOpensAt && now < event.registrationOpensAt) {
+        throw new RegistrationConflictError("Registration has not opened yet.");
+      }
+      if (event.registrationClosesAt && now > event.registrationClosesAt) {
+        throw new RegistrationConflictError("Registration has closed.");
+      }
+      if (now > event.endsAt) {
+        throw new RegistrationConflictError("Registration is closed because the event has ended.");
+      }
+
+      const existing = await tx.registration.findUnique({
+        where: {
+          eventId_attendeeUserId: {
+            eventId,
+            attendeeUserId: userId,
+          },
+        },
+        select: { id: true, status: true },
+      });
+
+      if (existing?.status === "REGISTERED") {
+        throw new AlreadyRegisteredError();
+      }
+
+      if (event.capacity !== null) {
+        const registeredCount = await tx.registration.count({
+          where: {
+            eventId,
+            status: "REGISTERED",
+          },
+        });
+        if (registeredCount >= event.capacity) {
+          throw new EventFullError();
+        }
+      }
+
+      const registration = await tx.registration.create({
+        data: {
+          eventId,
+          attendeeUserId: userId,
+          status: "REGISTERED",
+        },
+        select: {
+          id: true,
+          eventId: true,
+          status: true,
+          registeredAt: true,
+        },
+      });
+
+      const rawToken = generateOpaqueTicketToken();
+      const tokenHash = hashTicketToken(rawToken);
+      const encryptedToken = encryptTicketToken(rawToken);
+
+      const ticket = await tx.ticket.create({
+        data: {
+          registrationId: registration.id,
+          tokenHash,
+          encryptedToken,
+          status: "ACTIVE",
+        },
+        select: {
+          id: true,
+          status: true,
+          issuedAt: true,
+        },
+      });
+
+      await safeRecordAuditLog(
+        {
+          organizationId: event.organizationId,
+          eventId: event.id,
+          actorUserId: userId,
+          action: "registration.created",
+          targetType: "Registration",
+          targetId: registration.id,
+          requestId: requestId ?? null,
+          metadata: {
+            ticketId: ticket.id,
+            status: registration.status,
+          },
+        },
+        tx
+      );
+
+      return { registration, ticket };
+    });
+  } catch (error) {
+    if (isPrismaUniqueViolation(error)) {
+      throw new AlreadyRegisteredError();
+    }
+    throw error;
+  }
+}
+
+/**
+ * Lists the authenticated user's registrations with cursor pagination.
+ * Never returns raw or encrypted ticket tokens.
+ */
+export async function listMyRegistrations(
+  userId: string,
+  rawQuery: unknown
+): Promise<PaginatedMyRegistrationsResult> {
+  const parsed = listMyRegistrationsQuerySchema.safeParse(rawQuery);
+  if (!parsed.success) {
+    throw new RegistrationValidationError("Invalid query parameters.", parsed.error.flatten());
+  }
+
+  const { cursor, limit } = parsed.data;
+  const records = await prisma.registration.findMany({
+    where: { attendeeUserId: userId },
+    orderBy: [{ registeredAt: "desc" }, { id: "desc" }],
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    select: {
+      id: true,
+      eventId: true,
+      status: true,
+      registeredAt: true,
+      event: {
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          venueName: true,
+          startsAt: true,
+          endsAt: true,
+          status: true,
+          visibility: true,
+          organization: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
+        },
+      },
+      ticket: {
+        select: {
+          id: true,
+          status: true,
+          issuedAt: true,
+          expiresAt: true,
+        },
+      },
+    },
+  });
+
+  const hasMore = records.length > limit;
+  const pageRecords = hasMore ? records.slice(0, limit) : records;
+  const nextCursor = hasMore ? (pageRecords[pageRecords.length - 1]?.id ?? null) : null;
+
+  return {
+    items: pageRecords,
+    nextCursor,
+  };
+}
+
+/**
+ * Returns registration details for the attendee owner or an active
+ * OWNER / ADMIN / ORGANIZER of the event's organization.
+ */
+export async function getRegistrationById(
+  userId: string,
+  registrationId: string
+): Promise<RegistrationDetailsDto> {
+  if (!isUuid(registrationId)) {
+    throw new RegistrationNotFoundError("Registration not found.");
+  }
+
+  const registration = await prisma.registration.findUnique({
+    where: { id: registrationId },
+    select: {
+      id: true,
+      eventId: true,
+      attendeeUserId: true,
+      status: true,
+      registeredAt: true,
+      event: {
+        select: {
+          id: true,
+          organizationId: true,
+          title: true,
+          slug: true,
+          venueName: true,
+          startsAt: true,
+          endsAt: true,
+          status: true,
+          visibility: true,
+          organization: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
+        },
+      },
+      ticket: {
+        select: {
+          id: true,
+          status: true,
+          issuedAt: true,
+          expiresAt: true,
+        },
+      },
+    },
+  });
+
+  if (!registration) {
+    throw new RegistrationNotFoundError("Registration not found.");
+  }
+
+  if (registration.attendeeUserId !== userId) {
+    const membership = await prisma.organizationMember.findUnique({
+      where: {
+        organizationId_userId: {
+          organizationId: registration.event.organizationId,
+          userId,
+        },
+      },
+      select: { role: true, status: true },
+    });
+
+    const isOrgManager =
+      membership !== null &&
+      membership.status === "ACTIVE" &&
+      REGISTRATION_MANAGER_ROLES.includes(membership.role);
+
+    if (!isOrgManager) {
+      throw new RegistrationNotFoundError("Registration not found.");
+    }
+  }
+
+  return registration;
+}
