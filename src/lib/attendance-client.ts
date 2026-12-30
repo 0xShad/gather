@@ -141,29 +141,30 @@ export async function exportEventAttendeesCsv(
   }
 
   if (!res.ok) {
-    let env: {
+    type ExportErrorEnvelope = {
       requestId?: string;
       error?: ApiErrorBody;
       message?: string;
       code?: string;
-    } | null = null;
+    };
+    let parsed: ExportErrorEnvelope | null = null;
     try {
-      env = (await res.json()) as typeof env;
+      parsed = (await res.json()) as ExportErrorEnvelope;
     } catch {
-      env = null;
+      parsed = null;
     }
-    if (env?.error) {
+    if (parsed?.error) {
       throw new ApiError({
-        code: env.error.code,
-        message: env.error.message,
-        details: env.error.details,
+        code: parsed.error.code,
+        message: parsed.error.message,
+        details: parsed.error.details,
         status: res.status,
-        requestId: env.requestId,
+        requestId: parsed.requestId,
       });
     }
     throw new ApiError({
-      code: env?.code ?? "EXPORT_FAILED",
-      message: env?.message ?? `CSV export failed with status ${res.status}`,
+      code: parsed?.code ?? "EXPORT_FAILED",
+      message: parsed?.message ?? `CSV export failed with status ${res.status}`,
       status: res.status,
     });
   }
