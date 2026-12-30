@@ -52,7 +52,7 @@ export default function PublicEventDetailPage() {
         : event.capacity))
     : 0;
 
-  const isCancelled = event?.status === "CANCELLED" || (event?.status as string) === "CANCELED";
+  const isCancelled = event?.status === "CANCELED";
   const isFull = remaining <= 0;
   const canRegister = Boolean(
     event && event.status === "PUBLISHED" && !isFull && !regResult && !alreadyRegistered

@@ -1,6 +1,6 @@
 import { request, type Page } from "@/lib/api-client";
 
-export type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELLED" | "COMPLETED";
+export type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELED" | "COMPLETED";
 export type EventVisibility = "PUBLIC" | "UNLISTED";
 
 export interface EventOrganizationSummary {
@@ -64,8 +64,8 @@ export type UpdateEventInput = Partial<CreateEventInput>;
 export function listPublicEvents(query: ListPublicEventsQuery = {}, signal?: AbortSignal) {
   return request<Page<EventItem>>("/api/v1/public/events", {
     query: {
-      q: query.q,
-      upcoming: query.upcoming === undefined ? undefined : String(query.upcoming),
+      search: query.q,
+      upcomingOnly: query.upcoming === undefined ? undefined : String(query.upcoming),
       cursor: query.cursor,
       limit: query.limit,
     },
@@ -77,7 +77,7 @@ export function listOrgEvents(orgId: string, query: ListOrgEventsQuery = {}, sig
   return request<Page<EventItem>>(`/api/v1/organizations/${encodeURIComponent(orgId)}/events`, {
     query: {
       status: query.status || undefined,
-      q: query.q,
+      search: query.q,
       cursor: query.cursor,
       limit: query.limit,
     },
@@ -85,34 +85,50 @@ export function listOrgEvents(orgId: string, query: ListOrgEventsQuery = {}, sig
   });
 }
 
-export function getEvent(eventId: string, signal?: AbortSignal) {
-  return request<EventItem>(`/api/v1/events/${encodeURIComponent(eventId)}`, { signal });
-}
-
-export function createEvent(orgId: string, input: CreateEventInput) {
-  return request<EventItem>(`/api/v1/organizations/${encodeURIComponent(orgId)}/events`, {
-    method: "POST",
-    body: input,
+export async function getEvent(eventId: string, signal?: AbortSignal): Promise<EventItem> {
+  const res = await request<{ event: EventItem }>(`/api/v1/events/${encodeURIComponent(eventId)}`, {
+    signal,
   });
+  return res.event;
 }
 
-export function updateEvent(eventId: string, input: UpdateEventInput) {
-  return request<EventItem>(`/api/v1/events/${encodeURIComponent(eventId)}`, {
+export async function createEvent(orgId: string, input: CreateEventInput): Promise<EventItem> {
+  const res = await request<{ event: EventItem }>(
+    `/api/v1/organizations/${encodeURIComponent(orgId)}/events`,
+    {
+      method: "POST",
+      body: input,
+    }
+  );
+  return res.event;
+}
+
+export async function updateEvent(eventId: string, input: UpdateEventInput): Promise<EventItem> {
+  const res = await request<{ event: EventItem }>(`/api/v1/events/${encodeURIComponent(eventId)}`, {
     method: "PATCH",
     body: input,
   });
+  return res.event;
 }
 
-export function publishEvent(eventId: string) {
-  return request<EventItem>(`/api/v1/events/${encodeURIComponent(eventId)}/publish`, {
-    method: "POST",
-    body: {},
-  });
+export async function publishEvent(eventId: string): Promise<EventItem> {
+  const res = await request<{ event: EventItem }>(
+    `/api/v1/events/${encodeURIComponent(eventId)}/publish`,
+    {
+      method: "POST",
+      body: {},
+    }
+  );
+  return res.event;
 }
 
-export function cancelEvent(eventId: string) {
-  return request<EventItem>(`/api/v1/events/${encodeURIComponent(eventId)}/cancel`, {
-    method: "POST",
-    body: {},
-  });
+export async function cancelEvent(eventId: string): Promise<EventItem> {
+  const res = await request<{ event: EventItem }>(
+    `/api/v1/events/${encodeURIComponent(eventId)}/cancel`,
+    {
+      method: "POST",
+      body: {},
+    }
+  );
+  return res.event;
 }

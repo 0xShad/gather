@@ -3,7 +3,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDays, LayoutDashboard, LogOut, Menu, Settings, Users, X } from "lucide-react";
+import {
+  CalendarDays,
+  Compass,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Ticket,
+  Users,
+  X,
+} from "lucide-react";
 import { listOrganizations, signOut, type Organization } from "@/lib/api-client";
 import { useUser } from "@/lib/use-auth";
 import { cn } from "@/lib/utils";
@@ -32,9 +41,12 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
   const base = `/orgs/${orgId}`;
   const nav = [
     { href: base, label: "Overview", icon: LayoutDashboard, exact: true },
-    { href: `${base}/events`, label: "Events", icon: CalendarDays, soon: true },
+    { href: `${base}/events`, label: "Events", icon: CalendarDays },
     { href: `${base}/members`, label: "Members & Roles", icon: Users },
-    { href: `${base}/settings`, label: "Settings", icon: Settings, soon: true },
+  ];
+  const secondaryNav = [
+    { href: "/events", label: "Browse Events", icon: Compass },
+    { href: "/me/registrations", label: "My Tickets", icon: Ticket },
   ];
 
   async function onSignOut() {
@@ -89,19 +101,6 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
           {nav.map((item) => {
             const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
             const Icon = item.icon;
-            if (item.soon) {
-              return (
-                <span
-                  key={item.label}
-                  aria-disabled="true"
-                  className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-400"
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  {item.label}
-                  <span className="ml-auto rounded bg-slate-100 px-1.5 text-xs">Soon</span>
-                </span>
-              );
-            }
             return (
               <Link
                 key={item.label}
@@ -110,6 +109,27 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
                   active ? "bg-indigo-50 text-indigo-700" : "text-slate-700 hover:bg-slate-100"
+                )}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="my-4 border-t border-slate-200" />
+        <nav aria-label="Attendee" className="space-y-1">
+          {secondaryNav.map((item) => {
+            const active = pathname.startsWith(item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.label}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
+                  active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100"
                 )}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />

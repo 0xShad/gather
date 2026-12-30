@@ -7,7 +7,7 @@ const statusConfig: Record<
 > = {
   DRAFT: { label: "Draft", tone: "slate" },
   PUBLISHED: { label: "Published", tone: "emerald" },
-  CANCELLED: { label: "Cancelled", tone: "red" },
+  CANCELED: { label: "Cancelled", tone: "red" },
   COMPLETED: { label: "Completed", tone: "indigo" },
 };
 

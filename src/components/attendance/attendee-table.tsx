@@ -33,7 +33,7 @@ function statusBadgeTone(status: RegistrationStatus) {
   switch (status) {
     case "REGISTERED":
       return "emerald" as const;
-    case "CANCELLED":
+    case "CANCELED":
       return "red" as const;
     case "WAITLISTED":
       return "amber" as const;
@@ -90,7 +90,7 @@ export function AttendeeTable({
               <option value="">All statuses</option>
               <option value="REGISTERED">Registered</option>
               <option value="WAITLISTED">Waitlisted</option>
-              <option value="CANCELLED">Cancelled</option>
+              <option value="CANCELED">Cancelled</option>
             </select>
           </div>
 

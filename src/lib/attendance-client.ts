@@ -1,6 +1,6 @@
 import { ApiError, request, type ApiErrorBody, type Page } from "@/lib/api-client";
 
-export type RegistrationStatus = "REGISTERED" | "CANCELLED" | "WAITLISTED";
+export type RegistrationStatus = "REGISTERED" | "CANCELED" | "WAITLISTED";
 
 export interface EventAnalyticsSummary {
   eventId: string;
@@ -214,18 +214,27 @@ export async function exportEventAttendeesCsv(
   return { filename };
 }
 
-export function listEventStaff(eventId: string, signal?: AbortSignal) {
-  return request<EventStaffMember[] | Page<EventStaffMember>>(
-    `/api/v1/events/${encodeURIComponent(eventId)}/staff`,
-    { signal }
-  ).then((res) => (Array.isArray(res) ? res : res.items));
+export async function listEventStaff(
+  eventId: string,
+  signal?: AbortSignal
+): Promise<EventStaffMember[]> {
+  const res = await request<
+    { staff: EventStaffMember[] } | EventStaffMember[] | Page<EventStaffMember>
+  >(`/api/v1/events/${encodeURIComponent(eventId)}/staff`, { signal });
+  if (Array.isArray(res)) return res;
+  if ("staff" in res) return res.staff;
+  return res.items;
 }
 
-export function assignEventStaff(eventId: string, userId: string) {
-  return request<EventStaffMember>(`/api/v1/events/${encodeURIComponent(eventId)}/staff`, {
-    method: "POST",
-    body: { userId },
-  });
+export async function assignEventStaff(eventId: string, userId: string): Promise<EventStaffMember> {
+  const res = await request<{ staff: EventStaffMember }>(
+    `/api/v1/events/${encodeURIComponent(eventId)}/staff`,
+    {
+      method: "POST",
+      body: { userId },
+    }
+  );
+  return res.staff;
 }
 
 export function removeEventStaff(eventId: string, userId: string) {

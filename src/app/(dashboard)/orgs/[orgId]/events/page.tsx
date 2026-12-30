@@ -18,7 +18,7 @@ const STATUS_FILTERS: Array<{ label: string; value: EventStatus | "" }> = [
   { label: "All statuses", value: "" },
   { label: "Draft", value: "DRAFT" },
   { label: "Published", value: "PUBLISHED" },
-  { label: "Cancelled", value: "CANCELLED" },
+  { label: "Cancelled", value: "CANCELED" },
   { label: "Completed", value: "COMPLETED" },
 ];
 
@@ -194,7 +194,12 @@ export default function OrgEventsPage() {
                   {events.map((ev) => (
                     <tr key={ev.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3">
-                        <div className="font-medium text-slate-900">{ev.title}</div>
+                        <Link
+                          href={`/orgs/${orgId}/events/${ev.id}`}
+                          className="font-medium text-slate-900 hover:text-indigo-700 hover:underline"
+                        >
+                          {ev.title}
+                        </Link>
                         <div className="text-xs text-slate-500">/{ev.slug}</div>
                       </td>
                       <td className="px-4 py-3 text-slate-600">
@@ -221,6 +226,12 @@ export default function OrgEventsPage() {
                               Publish
                             </Button>
                           ) : null}
+                          <Link
+                            href={`/orgs/${orgId}/events/${ev.id}`}
+                            className={buttonClasses("primary", "sm")}
+                          >
+                            Dashboard
+                          </Link>
                           <Link
                             href={`/orgs/${orgId}/events/${ev.id}/edit`}
                             className={buttonClasses("outline", "sm")}

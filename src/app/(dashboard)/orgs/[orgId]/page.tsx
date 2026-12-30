@@ -7,7 +7,7 @@ import { CalendarPlus, UserPlus } from "lucide-react";
 import { getOrganization, type Organization } from "@/lib/api-client";
 import { Alert } from "@/components/ui/alert";
 import { RoleBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -83,12 +83,20 @@ export default function OrgOverviewPage() {
             <CardTitle className="flex items-center gap-2">
               <CalendarPlus className="h-5 w-5 text-emerald-600" aria-hidden="true" /> Events
             </CardTitle>
-            <CardDescription>Create and publish events — coming in Phase 2.</CardDescription>
+            <CardDescription>
+              Create, publish, and manage events, attendance, and QR check-in.
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <Button variant="secondary" size="sm" disabled>
+          <CardContent className="flex flex-wrap items-center gap-3">
+            <Link href={`/orgs/${org.id}/events/new`} className={buttonClasses("primary", "sm")}>
               Create event
-            </Button>
+            </Link>
+            <Link
+              href={`/orgs/${org.id}/events`}
+              className="text-sm font-medium text-indigo-700 hover:underline"
+            >
+              Manage events →
+            </Link>
           </CardContent>
         </Card>
       </div>
