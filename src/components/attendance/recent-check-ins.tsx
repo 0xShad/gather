@@ -15,6 +15,7 @@ interface RecentCheckInsProps {
   refreshing?: boolean;
   error?: string | null;
   autoRefreshEnabled?: boolean;
+  liveConnected?: boolean;
   onRefresh: () => void;
 }
 
@@ -24,6 +25,7 @@ export function RecentCheckIns({
   refreshing = false,
   error = null,
   autoRefreshEnabled = false,
+  liveConnected = false,
   onRefresh,
 }: RecentCheckInsProps) {
   return (
@@ -35,7 +37,11 @@ export function RecentCheckIns({
           </h2>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
             <span>Latest arrivals scanned at the door</span>
-            {autoRefreshEnabled ? (
+            {liveConnected ? (
+              <Badge tone="positive" dot>
+                Live
+              </Badge>
+            ) : autoRefreshEnabled ? (
               <Badge tone="info" dot>
                 Auto 15s
               </Badge>
