@@ -1,6 +1,6 @@
 import { ApiError, request, type ApiErrorBody, type Page } from "@/lib/api-client";
 
-export type RegistrationStatus = "REGISTERED" | "CANCELLED" | "WAITLISTED";
+export type RegistrationStatus = "REGISTERED" | "CANCELED" | "WAITLISTED";
 
 export interface EventAnalyticsSummary {
   eventId: string;

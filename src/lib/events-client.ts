@@ -1,6 +1,6 @@
 import { request, type Page } from "@/lib/api-client";
 
-export type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELLED" | "COMPLETED";
+export type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELED" | "COMPLETED";
 export type EventVisibility = "PUBLIC" | "UNLISTED";
 
 export interface EventOrganizationSummary {
