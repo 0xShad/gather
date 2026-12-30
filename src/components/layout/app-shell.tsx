@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { toast } from "sonner";
 import {
   Calendar,
   Compass,
@@ -111,6 +112,9 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
     setSigningOut(true);
     try {
       await signOut();
+      toast.success("Signed out.");
+    } catch {
+      toast.error("Could not sign out cleanly. Redirecting to login.");
     } finally {
       router.replace("/login");
     }

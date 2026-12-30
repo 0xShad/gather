@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useParams } from "next/navigation";
 import { Group, UserPlus } from "iconoir-react";
+import { toast } from "sonner";
 import {
   ApiError,
   inviteMember,
@@ -21,7 +22,6 @@ import { Input, inputBaseClasses } from "@/components/ui/input";
 import { FieldError, Label } from "@/components/ui/label";
 import { INPUT_LIMITS, validateInviteEmail } from "@/lib/validation";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
 
 const ROLES = Object.keys(ROLE_LABELS) as OrgRole[];
 const inviteRoles = ROLES.filter((r) => r !== "OWNER");
@@ -33,7 +33,6 @@ export default function MembersPage() {
   const [loading, setLoading] = React.useState(true);
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [toast, setToast] = React.useState<ToastMessage | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [attempt, setAttempt] = React.useState(0);
@@ -92,13 +91,11 @@ export default function MembersPage() {
       await inviteMember(orgId, { email: normalizedEmail, role });
       setInviteOpen(false);
       setEmail("");
-      setToast({
-        id: String(Date.now()),
-        message: `Invitation sent to ${normalizedEmail}`,
-        kind: "success",
-      });
+      toast.success(`Invitation sent to ${normalizedEmail}`);
     } catch (err) {
-      setInviteError(err instanceof ApiError ? err.message : "Could not send invitation.");
+      const message = err instanceof ApiError ? err.message : "Could not send invitation.";
+      setInviteError(message);
+      toast.error(message);
     } finally {
       setInviting(false);
     }
@@ -110,13 +107,11 @@ export default function MembersPage() {
     try {
       const updated = await updateMember(orgId, m.id, { role: next });
       setMembers((list) => list.map((x) => (x.id === m.id ? { ...x, ...updated, role: next } : x)));
-      setToast({
-        id: String(Date.now()),
-        message: `Updated role for ${m.email}`,
-        kind: "success",
-      });
+      toast.success(`Updated role for ${m.email}`);
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Could not update role.");
+      const message = err instanceof ApiError ? err.message : "Could not update role.";
+      setActionError(message);
+      toast.error(message);
     } finally {
       setBusyId(null);
     }
@@ -129,14 +124,12 @@ export default function MembersPage() {
     try {
       await removeMember(orgId, removing.id);
       setMembers((list) => list.filter((x) => x.id !== removing.id));
-      setToast({
-        id: String(Date.now()),
-        message: `Removed ${removing.email}`,
-        kind: "success",
-      });
+      toast.success(`Removed ${removing.email}`);
       setRemoving(null);
     } catch (err) {
-      setRemoveError(err instanceof ApiError ? err.message : "Could not remove member.");
+      const message = err instanceof ApiError ? err.message : "Could not remove member.";
+      setRemoveError(message);
+      toast.error(message);
     } finally {
       setRemoveBusy(false);
     }
@@ -346,8 +339,6 @@ export default function MembersPage() {
           </Button>
         </div>
       </Dialog>
-
-      <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

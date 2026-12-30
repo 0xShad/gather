@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useParams } from "next/navigation";
+import { toast } from "sonner";
 import {
   HalfMoon,
   List,
@@ -36,7 +37,6 @@ import { Input, SearchPillInput, inputBaseClasses } from "@/components/ui/input"
 import { FieldError, Label } from "@/components/ui/label";
 import { SegmentedTabs, type SegmentedTabItem } from "@/components/ui/segmented-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
 
 type SettingsTab = "general" | "audit" | "preferences";
 
@@ -78,7 +78,6 @@ export default function OrganizationSettingsPage() {
   const { enabled: soundEnabled } = useSound();
 
   const [tab, setTab] = React.useState<SettingsTab>("general");
-  const [toast, setToast] = React.useState<ToastMessage | null>(null);
 
   // Organization state (General tab)
   const [org, setOrg] = React.useState<Organization | null>(null);
@@ -199,13 +198,12 @@ export default function OrganizationSettingsPage() {
       setName(updated.name);
       setSlug(updated.slug);
       setDescription(updated.description ?? "");
-      setToast({
-        id: String(Date.now()),
-        message: "Organization settings saved.",
-        kind: "success",
-      });
+      toast.success("Organization settings saved.");
     } catch (err) {
-      setSaveError(err instanceof ApiError ? err.message : "Could not save organization settings.");
+      const message =
+        err instanceof ApiError ? err.message : "Could not save organization settings.";
+      setSaveError(message);
+      toast.error(message);
     } finally {
       setSaving(false);
     }
@@ -623,8 +621,6 @@ export default function OrganizationSettingsPage() {
           </Card>
         </div>
       ) : null}
-
-      <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

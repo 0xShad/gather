@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, Calendar, MapPin, QrCode, WarningTriangle } from "iconoir-react";
+import { toast } from "sonner";
 import { TimezoneDate } from "@/components/events/timezone-date";
 import { TicketStatusBadge } from "@/components/tickets/qr-code-card";
 import { Alert } from "@/components/ui/alert";
@@ -11,7 +12,6 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
 import {
@@ -31,7 +31,6 @@ function RegistrationsContent() {
   const [cancelTarget, setCancelTarget] = React.useState<MyRegistrationItem | null>(null);
   const [canceling, setCanceling] = React.useState(false);
   const [cancelError, setCancelError] = React.useState<string | null>(null);
-  const [toast, setToast] = React.useState<ToastMessage | null>(null);
 
   const loadInitial = React.useCallback((signal?: AbortSignal) => {
     setLoading(true);
@@ -92,13 +91,11 @@ function RegistrationsContent() {
         )
       );
       setCancelTarget(null);
-      setToast({
-        id: String(Date.now()),
-        message: "Registration canceled",
-        kind: "success",
-      });
+      toast.success("Registration canceled.");
     } catch (err: unknown) {
-      setCancelError(err instanceof Error ? err.message : "Failed to cancel registration.");
+      const message = err instanceof Error ? err.message : "Failed to cancel registration.";
+      setCancelError(message);
+      toast.error(message);
     } finally {
       setCanceling(false);
     }
@@ -321,8 +318,6 @@ function RegistrationsContent() {
           </Button>
         </div>
       </Dialog>
-
-      <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

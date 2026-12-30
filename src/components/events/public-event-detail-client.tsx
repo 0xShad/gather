@@ -14,13 +14,13 @@ import {
   MapPin,
   QrCode,
 } from "iconoir-react";
+import { toast } from "sonner";
 import { EventStatusBadge } from "@/components/events/event-status-badge";
 import { TimezoneDate } from "@/components/events/timezone-date";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
 import { ApiError } from "@/lib/api-client";
@@ -46,7 +46,6 @@ export function PublicEventDetailClient({
   const [regResult, setRegResult] = React.useState<RegisterForEventResult | null>(null);
   const [alreadyRegistered, setAlreadyRegistered] = React.useState(false);
   const [regError, setRegError] = React.useState<string | null>(null);
-  const [toast, setToast] = React.useState<ToastMessage | null>(null);
 
   React.useEffect(() => {
     if (initialEvent) {
@@ -106,6 +105,7 @@ export function PublicEventDetailClient({
             }
           : prev
       );
+      toast.success("You're registered! Your QR ticket has been issued.");
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 401) {
@@ -114,16 +114,22 @@ export function PublicEventDetailClient({
         }
         if (err.code === "ALREADY_REGISTERED") {
           setAlreadyRegistered(true);
+          toast.error("You are already registered for this event.");
           return;
         }
         if (err.code === "EVENT_FULL") {
-          setRegError("This event has reached full capacity.");
+          const message = "This event has reached full capacity.";
+          setRegError(message);
+          toast.error(message);
           setEvent((prev) => (prev ? { ...prev, remainingSlots: 0 } : prev));
           return;
         }
         setRegError(err.message);
+        toast.error(err.message);
       } else {
-        setRegError("Unable to complete registration. Please try again.");
+        const message = "Unable to complete registration. Please try again.";
+        setRegError(message);
+        toast.error(message);
       }
     } finally {
       setSubmitting(false);
@@ -148,17 +154,9 @@ export function PublicEventDetailClient({
     if (typeof window === "undefined") return;
     try {
       await navigator.clipboard.writeText(window.location.href);
-      setToast({
-        id: String(Date.now()),
-        message: "Event link copied",
-        kind: "success",
-      });
+      toast.success("Event link copied.");
     } catch {
-      setToast({
-        id: String(Date.now()),
-        message: "Unable to copy event link",
-        kind: "error",
-      });
+      toast.error("Unable to copy event link.");
     }
   }
 
@@ -398,7 +396,6 @@ export function PublicEventDetailClient({
           </div>
         )}
       </main>
-      <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }
