@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, acceptInvitation, getMe } from "@/lib/api-client";
 import { Alert } from "@/components/ui/alert";
 import { buttonClasses } from "@/components/ui/button";
@@ -23,6 +23,7 @@ const TITLES = {
 } as const;
 
 export function AcceptInvitation() {
+  const router = useRouter();
   const token = useSearchParams().get("token");
   const [state, setState] = React.useState<State>({ kind: "loading" });
 
@@ -39,7 +40,7 @@ export function AcceptInvitation() {
         if (cancelled) return;
         if (e instanceof ApiError && e.status === 401) {
           const back = `/invitations/accept?token=${encodeURIComponent(token)}`;
-          window.location.replace(`/login?next=${encodeURIComponent(back)}`);
+          router.replace(`/login?next=${encodeURIComponent(back)}`);
           return;
         }
         setState({ kind: "error", message: (e as Error).message });
@@ -70,7 +71,7 @@ export function AcceptInvitation() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, router]);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">

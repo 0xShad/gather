@@ -23,12 +23,31 @@ function getTimeLeft(targetMs: number): TimeLeft {
   return { days, hours, minutes, seconds };
 }
 
+const DISMISS_KEY = "gather-promo-dismissed";
+
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
 export function PromoBanner() {
   const [dismissed, setDismissed] = React.useState(false);
+
+  React.useEffect(() => {
+    try {
+      if (sessionStorage.getItem(DISMISS_KEY) === "1") setDismissed(true);
+    } catch {
+      // storage unavailable
+    }
+  }, []);
+
+  const dismiss = () => {
+    setDismissed(true);
+    try {
+      sessionStorage.setItem(DISMISS_KEY, "1");
+    } catch {
+      // storage unavailable
+    }
+  };
   const [timeLeft, setTimeLeft] = React.useState<TimeLeft | null>(null);
 
   React.useEffect(() => {
@@ -60,7 +79,7 @@ export function PromoBanner() {
 
         <span
           aria-live="off"
-          className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold tracking-[0.02em] text-white tabular-nums sm:text-xs"
+          className="inline-flex min-w-[15.5rem] items-center justify-center gap-1 font-mono text-[11px] font-semibold tracking-[0.02em] text-white tabular-nums sm:text-xs"
         >
           <span className="rounded bg-white/15 px-1.5 py-0.5">
             {timeLeft ? `${pad2(timeLeft.days)}d` : "--d"}
@@ -90,7 +109,7 @@ export function PromoBanner() {
 
       <button
         type="button"
-        onClick={() => setDismissed(true)}
+        onClick={dismiss}
         aria-label="Dismiss announcement"
         className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-1 text-white/80 transition-colors hover:bg-white/15 hover:text-white sm:right-4"
       >
