@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as registerPost } from "@/app/api/v1/events/[eventId]/registrations/route";
 import { GET as myRegistrationsGet } from "@/app/api/v1/me/registrations/route";
-import { GET as registrationGet } from "@/app/api/v1/registrations/[registrationId]/route";
+import {
+  DELETE as registrationDelete,
+  GET as registrationGet,
+} from "@/app/api/v1/registrations/[registrationId]/route";
 import { GET as ticketGet } from "@/app/api/v1/registrations/[registrationId]/ticket/route";
 import { POST as revokeTicketPost } from "@/app/api/v1/tickets/[ticketId]/revoke/route";
 import * as sessionModule from "@/server/modules/auth/session";
@@ -10,6 +13,7 @@ import * as ticketsService from "@/server/modules/tickets/service";
 import {
   AlreadyRegisteredError,
   EventFullError,
+  RegistrationConflictError,
   RegistrationNotFoundError,
 } from "@/server/modules/registrations/errors";
 import { TicketForbiddenError, TicketNotFoundError } from "@/server/modules/tickets/errors";
@@ -26,6 +30,7 @@ vi.mock("@/server/modules/registrations/service", () => ({
   registerForEvent: vi.fn(),
   listMyRegistrations: vi.fn(),
   getRegistrationById: vi.fn(),
+  cancelRegistration: vi.fn(),
 }));
 
 vi.mock("@/server/modules/tickets/service", () => ({
@@ -164,6 +169,49 @@ describe("registrations & tickets API routes", () => {
         { params: Promise.resolve({ registrationId: REG_ID }) }
       );
       expect(res.status).toBe(404);
+    });
+  });
+
+  describe("DELETE /api/v1/registrations/[registrationId]", () => {
+    it("returns 200 when registration is canceled", async () => {
+      vi.mocked(sessionModule.requireAuth).mockResolvedValueOnce(mockAuthSession);
+      vi.mocked(registrationsService.cancelRegistration).mockResolvedValueOnce({
+        registration: {
+          id: REG_ID,
+          eventId: EVENT_ID,
+          status: "CANCELED",
+        },
+        ticket: {
+          id: TICKET_ID,
+          status: "REVOKED",
+        },
+      });
+
+      const res = await registrationDelete(
+        new Request(`http://localhost/api/v1/registrations/${REG_ID}`, { method: "DELETE" }),
+        { params: Promise.resolve({ registrationId: REG_ID }) }
+      );
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.ok).toBe(true);
+      expect(body.data.registration.status).toBe("CANCELED");
+      expect(body.data.ticket.status).toBe("REVOKED");
+    });
+
+    it("returns 409 CONFLICT when already checked in or canceled", async () => {
+      vi.mocked(sessionModule.requireAuth).mockResolvedValueOnce(mockAuthSession);
+      vi.mocked(registrationsService.cancelRegistration).mockRejectedValueOnce(
+        new RegistrationConflictError(
+          "Cannot cancel a registration that has already been checked in."
+        )
+      );
+
+      const res = await registrationDelete(
+        new Request(`http://localhost/api/v1/registrations/${REG_ID}`, { method: "DELETE" }),
+        { params: Promise.resolve({ registrationId: REG_ID }) }
+      );
+      expect(res.status).toBe(409);
     });
   });
 
