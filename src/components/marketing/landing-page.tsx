@@ -51,16 +51,23 @@ const SHOWCASE_VIEWS: Record<
   },
 };
 
-export function LandingPage() {
+export interface LandingPageProps {
+  initialEvents?: EventItem[];
+}
+
+export function LandingPage({ initialEvents }: LandingPageProps) {
   const prefersReducedMotion = useReducedMotion();
   const [activeShowcase, setActiveShowcase] = React.useState<ShowcaseTab>("dashboard");
-  const [events, setEvents] = React.useState<EventItem[]>([]);
-  const [loadingEvents, setLoadingEvents] = React.useState(true);
+  const [events, setEvents] = React.useState<EventItem[]>(initialEvents ?? []);
+  const [loadingEvents, setLoadingEvents] = React.useState(initialEvents === undefined);
   const [eventsError, setEventsError] = React.useState(false);
 
   const currentShowcase = SHOWCASE_VIEWS[activeShowcase];
 
   React.useEffect(() => {
+    if (initialEvents !== undefined) {
+      return;
+    }
     const ctrl = new AbortController();
     listPublicEvents({ upcoming: true, limit: 6 }, ctrl.signal)
       .then((page) => {
@@ -78,7 +85,7 @@ export function LandingPage() {
         }
       });
     return () => ctrl.abort();
-  }, []);
+  }, [initialEvents]);
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
