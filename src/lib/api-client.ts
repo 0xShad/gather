@@ -1,3 +1,12 @@
+import {
+  cachedFetch,
+  clearClientCache,
+  invalidateAllEventAndOrgCaches,
+  invalidateCacheByPrefix,
+  isCacheableGetPath,
+  isClientCacheEnabled,
+} from "@/lib/client-cache";
+
 export interface ApiErrorBody {
   code: string;
   message: string;
@@ -62,6 +71,7 @@ interface RequestOptions {
   body?: unknown;
   query?: Record<string, string | number | undefined | null>;
   signal?: AbortSignal;
+  cache?: RequestCache;
 }
 
 function buildPath(path: string, query?: RequestOptions["query"]): string {
@@ -74,16 +84,20 @@ function buildPath(path: string, query?: RequestOptions["query"]): string {
   return qs ? `${path}?${qs}` : path;
 }
 
-/** Low-level fetch wrapper that unwraps Gather's `{ ok, requestId, data | error }` envelope. */
-export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+async function executeRequest<T>(
+  fullPath: string,
+  method: Method,
+  body: unknown,
+  signal?: AbortSignal
+): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(buildPath(path, opts.query), {
-      method: opts.method ?? "GET",
+    res = await fetch(fullPath, {
+      method,
       credentials: "include",
-      headers: opts.body !== undefined ? { "Content-Type": "application/json" } : undefined,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-      signal: opts.signal,
+      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal,
     });
   } catch {
     throw new ApiError({
@@ -129,12 +143,63 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   });
 }
 
+function invalidateForMutation(fullPath: string): void {
+  if (
+    fullPath.startsWith("/api/v1/organizations") ||
+    fullPath.startsWith("/api/v1/events") ||
+    fullPath.startsWith("/api/v1/registrations") ||
+    fullPath.startsWith("/api/v1/tickets")
+  ) {
+    invalidateAllEventAndOrgCaches();
+  } else if (fullPath.startsWith("/api/v1/me")) {
+    invalidateCacheByPrefix("/api/v1/me");
+  }
+}
+
+/** Low-level fetch wrapper that unwraps Gather's `{ ok, requestId, data | error }` envelope. */
+export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const method = opts.method ?? "GET";
+  const fullPath = buildPath(path, opts.query);
+
+  if (
+    method === "GET" &&
+    opts.cache !== "no-store" &&
+    isClientCacheEnabled() &&
+    isCacheableGetPath(fullPath)
+  ) {
+    try {
+      return await cachedFetch(fullPath, () => executeRequest<T>(fullPath, method, opts.body), {
+        signal: opts.signal,
+      });
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      throw new ApiError({
+        code: "NETWORK_ERROR",
+        message: "Unable to reach the server. Check your connection and try again.",
+        status: 0,
+      });
+    }
+  }
+
+  const result = await executeRequest<T>(fullPath, method, opts.body, opts.signal);
+  if (method !== "GET") {
+    invalidateForMutation(fullPath);
+  }
+  return result;
+}
+
 // ---- Auth (Better Auth, /api/auth/*) ----
 export const signUpEmail = (input: { name: string; email: string; password: string }) =>
   request<unknown>("/api/auth/sign-up/email", { method: "POST", body: input });
 export const signInEmail = (input: { email: string; password: string }) =>
   request<unknown>("/api/auth/sign-in/email", { method: "POST", body: input });
-export const signOut = () => request<unknown>("/api/auth/sign-out", { method: "POST", body: {} });
+export async function signOut() {
+  try {
+    return await request<unknown>("/api/auth/sign-out", { method: "POST", body: {} });
+  } finally {
+    clearClientCache();
+  }
+}
 export const getMe = (signal?: AbortSignal) =>
   request<User | { user: User }>("/api/v1/me", { signal }).then((r) =>
     r && typeof r === "object" && "user" in r ? r.user : r
