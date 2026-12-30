@@ -106,6 +106,7 @@ const ticketLookupSelect = {
       id: true,
       eventId: true,
       status: true,
+      guestName: true,
       attendee: {
         select: {
           id: true,
@@ -195,7 +196,9 @@ export async function verifyTicket(
     };
   }
 
-  const attendee = { name: ticket.registration.attendee.name };
+  const attendee = {
+    name: ticket.registration.attendee?.name ?? ticket.registration.guestName ?? "Guest",
+  };
   const ticketSummary = { id: ticket.id, status: ticket.status };
 
   if (ticket.status === "REVOKED") {
@@ -360,7 +363,7 @@ export async function checkInTicket(
         outcome: "ACCEPTED" as const,
         checkIn,
         attendee: {
-          name: ticket.registration.attendee.name,
+          name: ticket.registration.attendee?.name ?? ticket.registration.guestName ?? "Guest",
         },
       };
     });
@@ -421,6 +424,8 @@ export async function listRecentCheckIns(
         select: {
           registration: {
             select: {
+              id: true,
+              guestName: true,
               attendee: {
                 select: {
                   id: true,
@@ -446,7 +451,10 @@ export async function listRecentCheckIns(
       checkedInAt: row.checkedInAt,
       scannerDeviceId: row.scannerDeviceId,
       checkedInBy: row.checkedInBy,
-      attendee: row.ticket.registration.attendee,
+      attendee: row.ticket.registration.attendee ?? {
+        id: row.ticket.registration.id,
+        name: row.ticket.registration.guestName ?? "Guest",
+      },
     })),
     nextCursor,
   };
@@ -472,12 +480,18 @@ export async function listEventAttendees(
     ...(status ? { status } : {}),
     ...(search && search.length > 0
       ? {
-          attendee: {
-            OR: [
-              { name: { contains: search, mode: "insensitive" } },
-              { email: { contains: search, mode: "insensitive" } },
-            ],
-          },
+          OR: [
+            {
+              attendee: {
+                OR: [
+                  { name: { contains: search, mode: "insensitive" } },
+                  { email: { contains: search, mode: "insensitive" } },
+                ],
+              },
+            },
+            { guestName: { contains: search, mode: "insensitive" } },
+            { guestEmail: { contains: search, mode: "insensitive" } },
+          ],
         }
       : {}),
     ...(checkedIn === "true"
@@ -513,6 +527,8 @@ export async function listEventAttendees(
       id: true,
       status: true,
       registeredAt: true,
+      guestName: true,
+      guestEmail: true,
       attendee: {
         select: {
           id: true,
@@ -541,29 +557,33 @@ export async function listEventAttendees(
   const nextCursor = hasMore ? page[page.length - 1]!.id : null;
 
   return {
-    items: page.map((row) => ({
-      registrationId: row.id,
-      status: row.status,
-      registeredAt: row.registeredAt,
-      attendee: {
-        id: row.attendee.id,
-        name: row.attendee.name,
-        email: shouldMaskEmail ? maskEmail(row.attendee.email) : row.attendee.email,
-      },
-      ticket: row.ticket
-        ? {
-            id: row.ticket.id,
-            status: row.ticket.status,
-          }
-        : null,
-      checkIn: row.ticket?.checkIn
-        ? {
-            id: row.ticket.checkIn.id,
-            checkedInAt: row.ticket.checkIn.checkedInAt,
-            scannerDeviceId: row.ticket.checkIn.scannerDeviceId,
-          }
-        : null,
-    })),
+    items: page.map((row) => {
+      const attendeeName = row.attendee?.name ?? row.guestName ?? "Guest";
+      const attendeeEmail = row.attendee?.email ?? row.guestEmail ?? "";
+      return {
+        registrationId: row.id,
+        status: row.status,
+        registeredAt: row.registeredAt,
+        attendee: {
+          id: row.attendee?.id ?? row.id,
+          name: attendeeName,
+          email: shouldMaskEmail ? maskEmail(attendeeEmail) : attendeeEmail,
+        },
+        ticket: row.ticket
+          ? {
+              id: row.ticket.id,
+              status: row.ticket.status,
+            }
+          : null,
+        checkIn: row.ticket?.checkIn
+          ? {
+              id: row.ticket.checkIn.id,
+              checkedInAt: row.ticket.checkIn.checkedInAt,
+              scannerDeviceId: row.ticket.checkIn.scannerDeviceId,
+            }
+          : null,
+      };
+    }),
     nextCursor,
   };
 }
