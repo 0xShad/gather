@@ -2,22 +2,29 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { ArrowLeft, Calendar, Clock, MapPin, Ticket, Users } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, Calendar, Clock, MapPin, Ticket, Users } from "lucide-react";
 import { EventStatusBadge } from "@/components/events/event-status-badge";
 import { TimezoneDate } from "@/components/events/timezone-date";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ApiError } from "@/lib/api-client";
 import { getEvent, type EventItem } from "@/lib/events-client";
+import { registerForEvent, type RegisterForEventResult } from "@/lib/tickets-client";
 
 export default function PublicEventDetailPage() {
   const { eventId } = useParams<{ eventId: string }>();
+  const router = useRouter();
   const [event, setEvent] = React.useState<EventItem | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [registerNotice, setRegisterNotice] = React.useState(false);
+
+  const [submitting, setSubmitting] = React.useState(false);
+  const [regResult, setRegResult] = React.useState<RegisterForEventResult | null>(null);
+  const [alreadyRegistered, setAlreadyRegistered] = React.useState(false);
+  const [regError, setRegError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const ctrl = new AbortController();
@@ -45,9 +52,57 @@ export default function PublicEventDetailPage() {
         : event.capacity))
     : 0;
 
-  const isCancelled = event?.status === "CANCELLED";
+  const isCancelled = event?.status === "CANCELLED" || (event?.status as string) === "CANCELED";
   const isFull = remaining <= 0;
-  const canRegister = Boolean(event && event.status === "PUBLISHED" && !isFull);
+  const canRegister = Boolean(
+    event && event.status === "PUBLISHED" && !isFull && !regResult && !alreadyRegistered
+  );
+
+  async function handleRegister() {
+    if (!event || submitting) return;
+    setSubmitting(true);
+    setRegError(null);
+    setAlreadyRegistered(false);
+
+    try {
+      const result = await registerForEvent(event.id);
+      setRegResult(result);
+      setEvent((prev) =>
+        prev
+          ? {
+              ...prev,
+              registeredCount:
+                prev.registeredCount !== undefined ? prev.registeredCount + 1 : undefined,
+              remainingSlots:
+                prev.remainingSlots !== undefined
+                  ? Math.max(0, prev.remainingSlots - 1)
+                  : undefined,
+            }
+          : prev
+      );
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        if (err.status === 401) {
+          router.push(`/login?next=${encodeURIComponent(`/events/${event.id}`)}`);
+          return;
+        }
+        if (err.code === "ALREADY_REGISTERED") {
+          setAlreadyRegistered(true);
+          return;
+        }
+        if (err.code === "EVENT_FULL") {
+          setRegError("This event has reached full capacity.");
+          setEvent((prev) => (prev ? { ...prev, remainingSlots: 0 } : prev));
+          return;
+        }
+        setRegError(err.message);
+      } else {
+        setRegError("Unable to complete registration. Please try again.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -60,9 +115,17 @@ export default function PublicEventDetailPage() {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             All events
           </Link>
-          <Link href="/" className="text-sm font-semibold text-slate-900">
-            Gather
-          </Link>
+          <div className="flex items-center gap-4 text-sm">
+            <Link
+              href="/me/registrations"
+              className="font-medium text-slate-600 hover:text-slate-900"
+            >
+              My Tickets
+            </Link>
+            <Link href="/" className="font-semibold text-slate-900">
+              Gather
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -182,20 +245,46 @@ export default function PublicEventDetailPage() {
                     ) : null}
                   </div>
 
-                  <Button
-                    className="w-full"
-                    disabled={!canRegister}
-                    onClick={() => setRegisterNotice(true)}
-                  >
-                    <Ticket className="h-4 w-4" aria-hidden="true" />
-                    {isCancelled ? "Event Cancelled" : isFull ? "Sold Out" : "Register for Event"}
-                  </Button>
+                  {regResult ? (
+                    <div className="space-y-3">
+                      <Alert kind="success" title="You're registered!">
+                        Your QR ticket has been issued.
+                      </Alert>
+                      <Link
+                        href={`/me/registrations/${regResult.registration.id}/ticket`}
+                        className={buttonClasses("primary", "md", "w-full")}
+                      >
+                        <Ticket className="h-4 w-4" aria-hidden="true" />
+                        View QR Ticket
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  ) : alreadyRegistered ? (
+                    <div className="space-y-3">
+                      <Alert kind="info" title="Already registered">
+                        You already have a registration for this event.
+                      </Alert>
+                      <Link
+                        href="/me/registrations"
+                        className={buttonClasses("outline", "md", "w-full")}
+                      >
+                        <Ticket className="h-4 w-4" aria-hidden="true" />
+                        View My Registrations
+                      </Link>
+                    </div>
+                  ) : (
+                    <Button
+                      className="w-full"
+                      loading={submitting}
+                      disabled={!canRegister}
+                      onClick={handleRegister}
+                    >
+                      <Ticket className="h-4 w-4" aria-hidden="true" />
+                      {isCancelled ? "Event Cancelled" : isFull ? "Sold Out" : "Register for Event"}
+                    </Button>
+                  )}
 
-                  {registerNotice ? (
-                    <Alert kind="info">
-                      Attendee registration and QR ticket issuance will be enabled in Phase 3.
-                    </Alert>
-                  ) : null}
+                  {regError ? <Alert kind="error">{regError}</Alert> : null}
                 </CardContent>
               </Card>
             </div>
