@@ -18,8 +18,9 @@ import { ActionButton, useActionFeedback } from "@/components/ui/action-button";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { FieldError, Label } from "@/components/ui/label";
+import { Cloudscape } from "@/components/marketing/cloudscape";
 import { SoundToggle } from "@/components/sound/sound-provider";
-import { ThemeToggle } from "@/components/theme/theme-provider";
+import { ThemeToggle, useTheme } from "@/components/theme/theme-provider";
 
 type AuthFormValues = {
   name?: string;
@@ -33,6 +34,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const next = params.get("next");
   const isSignup = mode === "signup";
   const prefersReducedMotion = useReducedMotion();
+  const { theme } = useTheme();
 
   const [error, setError] = React.useState<string | null>(null);
   const [showPassword, setShowPassword] = React.useState(false);
@@ -111,8 +113,22 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const isSubmitting = actionState === "loading";
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center bg-[var(--surface-subtle)] px-4 py-10 sm:px-6">
-      <div className="absolute top-4 right-4 flex items-center gap-2">
+    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[var(--surface-canvas)] px-4 py-10 sm:px-6">
+      <Cloudscape
+        colorBottom={theme === "dark" ? "#1e1b4b" : "#dbeafe"}
+        colorMid={theme === "dark" ? "#141824" : "#eff6ff"}
+        colorTop={theme === "dark" ? "#0b0c0e" : "#fafafa"}
+        speed={0.45}
+        className="pointer-events-none fixed inset-0"
+      />
+
+      {/* Contrast scrim for razor-sharp legibility in both light and dark modes */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_center,rgba(250,250,250,0.68)_0%,rgba(250,250,250,0.34)_55%,transparent_100%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(11,12,14,0.68)_0%,rgba(11,12,14,0.34)_55%,transparent_100%)]"
+      />
+
+      <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
         <ThemeToggle />
         <SoundToggle />
       </div>
@@ -120,7 +136,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       {/* Top Brand Pill */}
       <Link
         href="/"
-        className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 py-1.5 text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink-primary)] shadow-[var(--shadow-card)] transition-colors hover:bg-[var(--surface-canvas)]"
+        className="relative z-10 mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/90 px-3.5 py-1.5 text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink-primary)] shadow-[var(--shadow-card)] backdrop-blur-md transition-colors hover:bg-[var(--surface-canvas)]"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -137,7 +153,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.985 }}
         animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
         transition={prefersReducedMotion ? REDUCED_FADE : MODAL_SPRING}
-        className="w-full max-w-[440px] rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-6 shadow-[var(--shadow-card)] sm:p-8"
+        className="relative z-10 w-full max-w-[440px] rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/92 p-6 shadow-[var(--shadow-card)] backdrop-blur-md sm:p-8"
       >
         <div className="mb-6 space-y-1.5">
           <p className="text-[10px] font-semibold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
