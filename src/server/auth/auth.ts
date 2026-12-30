@@ -22,6 +22,12 @@ function createAuthInstance() {
       enabled: true,
       minPasswordLength: 8,
     },
+    session: {
+      cookieCache: {
+        enabled: true,
+        maxAge: 5 * 60, // 5 minutes
+      },
+    },
     advanced: {
       useSecureCookies: isProduction,
       defaultCookieAttributes: {
