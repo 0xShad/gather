@@ -7,6 +7,7 @@ import {
 } from "@/server/modules/organizations/schemas";
 import { inviteMember } from "@/server/modules/organizations/service";
 import { errorResponse, okResponse } from "@/server/shared/http";
+import { checkRateLimit } from "@/server/shared/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,11 @@ export async function POST(
   context: { params: Promise<{ organizationId: string }> }
 ) {
   try {
+    const rateLimit = await checkRateLimit(request, "auth");
+    if (!rateLimit.allowed && rateLimit.response) {
+      return rateLimit.response;
+    }
+
     const { user } = await requireAuth(request);
     const { organizationId } = await context.params;
     const idCheck = uuidSchema.safeParse(organizationId);

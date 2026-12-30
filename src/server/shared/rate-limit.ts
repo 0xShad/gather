@@ -77,6 +77,10 @@ export class InMemoryRateLimitStore implements RateLimitStore {
     };
   }
 
+  clear(): void {
+    this.entries.clear();
+  }
+
   private pruneIfNeeded(now: number): void {
     if (now - this.lastPruneAt < this.pruneIntervalMs) {
       return;
@@ -90,7 +94,11 @@ export class InMemoryRateLimitStore implements RateLimitStore {
   }
 }
 
-export const defaultRateLimitStore: RateLimitStore = new InMemoryRateLimitStore();
+export const defaultRateLimitStore = new InMemoryRateLimitStore();
+
+export function resetRateLimitStore(): void {
+  defaultRateLimitStore.clear();
+}
 
 export function getClientIdentifier(request: Request): string {
   const forwardedFor = request.headers.get("x-forwarded-for");
@@ -127,6 +135,19 @@ export async function checkRateLimit(
   store: RateLimitStore = defaultRateLimitStore
 ): Promise<RateLimitCheckResult> {
   const policy = RATE_LIMIT_POLICIES[policyName];
+
+  if (process.env.DISABLE_RATE_LIMIT === "true") {
+    const resetSeconds = Math.ceil((Date.now() + policy.windowMs) / 1000);
+    return {
+      allowed: true,
+      headers: {
+        "X-RateLimit-Limit": String(policy.limit),
+        "X-RateLimit-Remaining": String(policy.limit),
+        "X-RateLimit-Reset": String(resetSeconds),
+      },
+    };
+  }
+
   const clientIp = getClientIdentifier(request);
   const key = scopeKey ? `${policyName}:${scopeKey}:${clientIp}` : `${policyName}:${clientIp}`;
 
