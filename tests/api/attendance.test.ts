@@ -123,11 +123,12 @@ describe("Attendance analytics & export service", () => {
   it("calculates 0% attendance rate when there are 0 registrations", async () => {
     vi.mocked(prisma.registration.count).mockResolvedValueOnce(0).mockResolvedValueOnce(2);
     vi.mocked(prisma.checkIn.count).mockResolvedValueOnce(0);
-    vi.mocked(prisma.checkIn.findMany).mockResolvedValueOnce([]);
+    vi.mocked(prisma.checkIn.findMany).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    vi.mocked(prisma.registration.findMany).mockResolvedValueOnce([]);
 
     const summary = await getEventAnalyticsSummary(USER_ID, EVENT_ID);
 
-    expect(summary).toEqual({
+    expect(summary).toMatchObject({
       eventId: EVENT_ID,
       totalRegistrations: 0,
       canceledRegistrations: 2,
@@ -137,22 +138,26 @@ describe("Attendance analytics & export service", () => {
       attendanceRate: 0,
       recentCheckIns: [],
     });
+    expect(summary.dailySeries).toHaveLength(14);
   });
 
   it("calculates attendance rate and caps remainingCapacity at 0", async () => {
     vi.mocked(prisma.registration.count).mockResolvedValueOnce(120).mockResolvedValueOnce(5);
     vi.mocked(prisma.checkIn.count).mockResolvedValueOnce(90);
-    vi.mocked(prisma.checkIn.findMany).mockResolvedValueOnce([
-      {
-        id: "chk-1",
-        checkedInAt: new Date("2026-01-02T12:00:00.000Z"),
-        ticket: {
-          registration: {
-            attendee: { name: "Alice" },
+    vi.mocked(prisma.checkIn.findMany)
+      .mockResolvedValueOnce([
+        {
+          id: "chk-1",
+          checkedInAt: new Date("2026-01-02T12:00:00.000Z"),
+          ticket: {
+            registration: {
+              attendee: { name: "Alice" },
+            },
           },
         },
-      },
-    ] as never);
+      ] as never)
+      .mockResolvedValueOnce([]);
+    vi.mocked(prisma.registration.findMany).mockResolvedValueOnce([]);
 
     const summary = await getEventAnalyticsSummary(USER_ID, EVENT_ID);
 
