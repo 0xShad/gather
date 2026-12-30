@@ -35,7 +35,7 @@ export function RecentCheckIns({
           <CardDescription className="mt-1 flex items-center gap-2">
             <span>Latest arrivals scanned at the door</span>
             {autoRefreshEnabled && (
-              <Badge variant="outline" className="text-[11px] font-normal">
+              <Badge tone="indigo" className="text-[11px] font-normal">
                 Auto-refresh 15s
               </Badge>
             )}

@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { Download, Pencil, QrCode } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AttendeeTable, type CheckInFilter } from "@/components/attendance/attendee-table";
 import { MetricsCards } from "@/components/attendance/metrics-cards";
@@ -241,12 +241,12 @@ export default function OrganizerEventDashboardPage() {
               <Skeleton className="h-4 w-48" />
             </div>
           ) : eventError ? (
-            <Alert variant="destructive">{eventError}</Alert>
+            <Alert kind="error">{eventError}</Alert>
           ) : event ? (
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold tracking-tight">{event.title}</h1>
-                <Badge variant="secondary">{event.status}</Badge>
+                <Badge tone="slate">{event.status}</Badge>
               </div>
               <p className="text-sm text-muted-foreground">
                 <TimezoneDate iso={event.startsAt} />
@@ -278,24 +278,26 @@ export default function OrganizerEventDashboardPage() {
             {exporting ? "Exporting..." : "Export CSV"}
           </Button>
 
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/orgs/${orgId}/events/${eventId}/edit`}>
-              <Pencil className="mr-1.5 h-4 w-4" />
-              Edit Event
-            </Link>
-          </Button>
+          <Link
+            href={`/orgs/${orgId}/events/${eventId}/edit`}
+            className={buttonClasses("outline", "sm")}
+          >
+            <Pencil className="mr-1.5 h-4 w-4" />
+            Edit Event
+          </Link>
 
-          <Button asChild size="sm">
-            <Link href={`/orgs/${orgId}/events/${eventId}/scanner`}>
-              <QrCode className="mr-1.5 h-4 w-4" />
-              Mobile Scanner
-            </Link>
-          </Button>
+          <Link
+            href={`/orgs/${orgId}/events/${eventId}/scanner`}
+            className={buttonClasses("primary", "sm")}
+          >
+            <QrCode className="mr-1.5 h-4 w-4" />
+            Mobile Scanner
+          </Link>
         </div>
       </div>
 
-      {exportError && <Alert variant="destructive">{exportError}</Alert>}
-      {exportMessage && <Alert>{exportMessage}</Alert>}
+      {exportError && <Alert kind="error">{exportError}</Alert>}
+      {exportMessage && <Alert kind="success">{exportMessage}</Alert>}
 
       {/* Metrics */}
       <MetricsCards summary={summary} loading={summaryLoading} error={summaryError} />

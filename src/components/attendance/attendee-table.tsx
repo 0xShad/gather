@@ -29,14 +29,14 @@ interface AttendeeTableProps {
   onLoadMore: () => void;
 }
 
-function statusBadgeVariant(status: RegistrationStatus) {
+function statusBadgeTone(status: RegistrationStatus) {
   switch (status) {
     case "REGISTERED":
-      return "default" as const;
+      return "emerald" as const;
     case "CANCELLED":
-      return "destructive" as const;
+      return "red" as const;
     case "WAITLISTED":
-      return "secondary" as const;
+      return "amber" as const;
   }
 }
 
@@ -143,14 +143,12 @@ export function AttendeeTable({
                         <div className="text-xs text-muted-foreground">{attendee.email}</div>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge variant={statusBadgeVariant(attendee.status)}>
-                          {attendee.status}
-                        </Badge>
+                        <Badge tone={statusBadgeTone(attendee.status)}>{attendee.status}</Badge>
                       </td>
                       <td className="px-4 py-3">
                         {attendee.checkedIn ? (
                           <div className="space-y-0.5">
-                            <Badge variant="default">Checked In</Badge>
+                            <Badge tone="emerald">Checked In</Badge>
                             {attendee.checkedInAt && (
                               <div className="text-xs text-muted-foreground">
                                 <TimezoneDate iso={attendee.checkedInAt} />
@@ -158,7 +156,7 @@ export function AttendeeTable({
                             )}
                           </div>
                         ) : (
-                          <Badge variant="outline">Pending</Badge>
+                          <Badge tone="slate">Pending</Badge>
                         )}
                       </td>
                       <td className="pl-4 py-3 text-xs text-muted-foreground">
@@ -182,14 +180,14 @@ export function AttendeeTable({
                       <p className="truncate font-medium">{attendee.name || "Unnamed attendee"}</p>
                       <p className="truncate text-xs text-muted-foreground">{attendee.email}</p>
                     </div>
-                    <Badge variant={statusBadgeVariant(attendee.status)}>{attendee.status}</Badge>
+                    <Badge tone={statusBadgeTone(attendee.status)}>{attendee.status}</Badge>
                   </div>
                   <div className="mt-2.5 flex items-center justify-between text-xs text-muted-foreground">
                     <span>
                       {attendee.checkedIn ? (
-                        <Badge variant="default">Checked In</Badge>
+                        <Badge tone="emerald">Checked In</Badge>
                       ) : (
-                        <Badge variant="outline">Pending</Badge>
+                        <Badge tone="slate">Pending</Badge>
                       )}
                     </span>
                     <TimezoneDate iso={attendee.registeredAt} showTime={false} />

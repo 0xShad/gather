@@ -79,7 +79,7 @@ export function StaffAssignmentPanel({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {actionError && <Alert variant="destructive">{actionError}</Alert>}
+        {actionError && <Alert kind="error">{actionError}</Alert>}
 
         <form onSubmit={handleAssign} className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="flex-1 space-y-1.5">
@@ -170,7 +170,7 @@ export function StaffAssignmentPanel({
             </Button>
             <Button
               type="button"
-              variant="destructive"
+              variant="danger"
               onClick={handleConfirmRemove}
               disabled={removing}
             >
