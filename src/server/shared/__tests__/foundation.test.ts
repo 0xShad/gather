@@ -24,6 +24,38 @@ describe("env validation", () => {
     const env = parseEnv({ TICKET_ENCRYPTION_KEY: validKey });
     expect(env.TICKET_ENCRYPTION_KEY).toBe(validKey);
   });
+
+  it("fails closed in production when required secrets are missing", () => {
+    expect(() =>
+      parseEnv({
+        NODE_ENV: "production",
+      })
+    ).toThrow(/DATABASE_URL/);
+  });
+
+  it("fails closed in production when any single required secret is omitted", () => {
+    const baseProdEnv = {
+      NODE_ENV: "production",
+      DATABASE_URL: "https://db.example.com/gather",
+      DIRECT_URL: "https://direct.example.com/gather",
+      BETTER_AUTH_SECRET: "s".repeat(32),
+      TICKET_ENCRYPTION_KEY: "b".repeat(64),
+    };
+
+    for (const missingKey of [
+      "DATABASE_URL",
+      "DIRECT_URL",
+      "BETTER_AUTH_SECRET",
+      "TICKET_ENCRYPTION_KEY",
+    ] as const) {
+      const candidate = { ...baseProdEnv };
+      delete candidate[missingKey];
+      expect(() => parseEnv(candidate)).toThrow();
+    }
+
+    const valid = parseEnv(baseProdEnv);
+    expect(valid.NODE_ENV).toBe("production");
+  });
 });
 
 describe("http response envelopes", () => {
