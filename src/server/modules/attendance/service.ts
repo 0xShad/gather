@@ -1,0 +1,240 @@
+import type { OrganizationRole, Prisma } from "@prisma/client";
+import { prisma } from "@/server/db/prisma";
+import { safeRecordAuditLog } from "@/server/modules/audit/service";
+import { buildAttendeesCsv, type AttendeeExportRow } from "./csv";
+import { AttendanceForbiddenError, AttendanceNotFoundError } from "./errors";
+import { MAX_CSV_EXPORT_ROWS, type ExportAttendeesInput } from "./schemas";
+
+const ORGANIZER_ROLES = new Set<OrganizationRole>(["OWNER", "ADMIN", "ORGANIZER"]);
+
+export interface RecentCheckInDto {
+  id: string;
+  attendeeName: string;
+  checkedInAt: string;
+}
+
+export interface EventAnalyticsSummaryDto {
+  eventId: string;
+  totalRegistrations: number;
+  canceledRegistrations: number;
+  checkedInCount: number;
+  capacity: number | null;
+  remainingCapacity: number | null;
+  attendanceRate: number;
+  recentCheckIns: RecentCheckInDto[];
+}
+
+export interface ExportEventAttendeesCsvResult {
+  csv: string;
+  filename: string;
+  rowCount: number;
+  truncated: boolean;
+}
+
+async function requireOrganizerEventAccess(actorUserId: string, eventId: string) {
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: {
+      id: true,
+      organizationId: true,
+      slug: true,
+      capacity: true,
+    },
+  });
+
+  if (!event) {
+    throw new AttendanceNotFoundError("Event not found.");
+  }
+
+  const membership = await prisma.organizationMember.findUnique({
+    where: {
+      organizationId_userId: {
+        organizationId: event.organizationId,
+        userId: actorUserId,
+      },
+    },
+    select: {
+      role: true,
+      status: true,
+    },
+  });
+
+  if (!membership || membership.status !== "ACTIVE") {
+    throw new AttendanceNotFoundError("Event not found.");
+  }
+
+  if (!ORGANIZER_ROLES.has(membership.role)) {
+    throw new AttendanceForbiddenError(
+      "You do not have permission to access attendance analytics or exports for this event."
+    );
+  }
+
+  return event;
+}
+
+export async function getEventAnalyticsSummary(
+  actorUserId: string,
+  eventId: string
+): Promise<EventAnalyticsSummaryDto> {
+  const event = await requireOrganizerEventAccess(actorUserId, eventId);
+
+  const [totalRegistrations, canceledRegistrations, checkedInCount, recentCheckInRows] =
+    await Promise.all([
+      prisma.registration.count({
+        where: { eventId, status: "REGISTERED" },
+      }),
+      prisma.registration.count({
+        where: { eventId, status: "CANCELED" },
+      }),
+      prisma.checkIn.count({
+        where: { eventId },
+      }),
+      prisma.checkIn.findMany({
+        where: { eventId },
+        orderBy: { checkedInAt: "desc" },
+        take: 10,
+        select: {
+          id: true,
+          checkedInAt: true,
+          ticket: {
+            select: {
+              registration: {
+                select: {
+                  attendee: {
+                    select: {
+                      name: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+  const capacity = event.capacity;
+  const remainingCapacity = capacity !== null ? Math.max(0, capacity - totalRegistrations) : null;
+  const attendanceRate =
+    totalRegistrations > 0
+      ? Math.round((checkedInCount / totalRegistrations) * 10000) / 100
+      : 0;
+
+  const recentCheckIns: RecentCheckInDto[] = recentCheckInRows.map((row) => ({
+    id: row.id,
+    attendeeName: row.ticket.registration.attendee.name,
+    checkedInAt: row.checkedInAt.toISOString(),
+  }));
+
+  return {
+    eventId,
+    totalRegistrations,
+    canceledRegistrations,
+    checkedInCount,
+    capacity,
+    remainingCapacity,
+    attendanceRate,
+    recentCheckIns,
+  };
+}
+
+export async function exportEventAttendeesCsv(
+  actorUserId: string,
+  eventId: string,
+  filters: ExportAttendeesInput = {},
+  requestId?: string
+): Promise<ExportEventAttendeesCsvResult> {
+  const event = await requireOrganizerEventAccess(actorUserId, eventId);
+
+  const where: Prisma.RegistrationWhereInput = { eventId };
+
+  if (filters.status !== undefined) {
+    where.status = filters.status;
+  }
+
+  if (filters.checkedIn === true) {
+    where.ticket = {
+      checkIn: {
+        isNot: null,
+      },
+    };
+  } else if (filters.checkedIn === false) {
+    where.OR = [
+      { ticket: null },
+      {
+        ticket: {
+          checkIn: null,
+        },
+      },
+    ];
+  }
+
+  const rows = await prisma.registration.findMany({
+    where,
+    orderBy: { registeredAt: "asc" },
+    take: MAX_CSV_EXPORT_ROWS + 1,
+    select: {
+      id: true,
+      status: true,
+      registeredAt: true,
+      attendee: {
+        select: {
+          name: true,
+          email: true,
+        },
+      },
+      ticket: {
+        select: {
+          status: true,
+          checkIn: {
+            select: {
+              checkedInAt: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const truncated = rows.length > MAX_CSV_EXPORT_ROWS;
+  const boundedRows = truncated ? rows.slice(0, MAX_CSV_EXPORT_ROWS) : rows;
+
+  const exportRows: AttendeeExportRow[] = boundedRows.map((row) => {
+    const checkedInAt = row.ticket?.checkIn?.checkedInAt ?? null;
+    return {
+      registrationId: row.id,
+      attendeeName: row.attendee.name,
+      attendeeEmail: row.attendee.email,
+      registrationStatus: row.status,
+      registeredAt: row.registeredAt.toISOString(),
+      ticketStatus: row.ticket?.status ?? "NONE",
+      checkedIn: checkedInAt !== null,
+      checkedInAt: checkedInAt ? checkedInAt.toISOString() : null,
+    };
+  });
+
+  const csv = buildAttendeesCsv(exportRows);
+
+  await safeRecordAuditLog({
+    organizationId: event.organizationId,
+    eventId,
+    actorUserId,
+    action: "attendees.exported",
+    targetType: "event",
+    targetId: eventId,
+    requestId: requestId ?? null,
+    metadata: {
+      rowCount: boundedRows.length,
+      truncated,
+      statusFilter: filters.status ?? null,
+      checkedInFilter: filters.checkedIn ?? null,
+    },
+  });
+
+  return {
+    csv,
+    filename: `attendees-${event.slug}.csv`,
+    rowCount: boundedRows.length,
+    truncated,
+  };
+}
