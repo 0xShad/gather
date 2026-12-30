@@ -36,6 +36,7 @@ function loadDotEnvIfPresent(envPath: string): void {
 }
 
 loadDotEnvIfPresent(path.resolve(__dirname, ".env"));
+process.env.GATHER_INTEGRATION_TESTS = "true";
 
 export default defineConfig({
   test: {

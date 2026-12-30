@@ -2,11 +2,12 @@ import { randomUUID } from "crypto";
 import type { OrganizationRole, PrismaClient, User } from "@prisma/client";
 import { resetEnvCacheForTests } from "@/server/env";
 
+const isIntegrationRun = process.env.GATHER_INTEGRATION_TESTS === "true";
 const rawTestDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
 const rawDatabaseUrl = process.env.DATABASE_URL?.trim();
 const rawTestDirectUrl = process.env.TEST_DIRECT_URL?.trim();
 
-if (rawTestDatabaseUrl) {
+if (isIntegrationRun && rawTestDatabaseUrl) {
   if (
     rawDatabaseUrl &&
     rawDatabaseUrl === rawTestDatabaseUrl &&
@@ -25,7 +26,7 @@ if (rawTestDatabaseUrl) {
   resetEnvCacheForTests();
 }
 
-export const hasTestDatabase = Boolean(rawTestDatabaseUrl);
+export const hasTestDatabase = isIntegrationRun && Boolean(rawTestDatabaseUrl);
 
 export function assertTestDatabaseConfigured(): void {
   if (!process.env.TEST_DATABASE_URL?.trim()) {
