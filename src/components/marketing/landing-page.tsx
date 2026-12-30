@@ -162,43 +162,45 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
             className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-b from-transparent to-[var(--surface-canvas)]"
           />
 
-          <div className="pointer-events-none absolute inset-0 z-10">
-            <LiveMultiCursor />
-          </div>
-
           <motion.div
             initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
             transition={prefersReducedMotion ? REDUCED_FADE : HERO_SPRING}
             className="relative z-20 mx-auto max-w-4xl px-4 text-center sm:px-6"
           >
-            <h1 className="text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.25rem]">
-              {HERO_HEADLINE_WORDS.map((word, index) => (
-                <span
-                  key={`${word}-${index}`}
-                  className="mr-[0.22em] inline-block overflow-hidden pb-[0.06em] align-bottom last:mr-0"
-                >
-                  <motion.span
-                    className="inline-block"
-                    initial={
-                      prefersReducedMotion
-                        ? { opacity: 0 }
-                        : { opacity: 0, y: 22, filter: "blur(6px)" }
-                    }
-                    animate={
-                      prefersReducedMotion
-                        ? { opacity: 1 }
-                        : { opacity: 1, y: 0, filter: "blur(0px)" }
-                    }
-                    transition={
-                      prefersReducedMotion ? REDUCED_FADE : { ...HERO_SPRING, delay: index * 0.045 }
-                    }
+            <div className="relative mx-auto inline-block max-w-full">
+              <LiveMultiCursor />
+
+              <h1 className="text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.25rem]">
+                {HERO_HEADLINE_WORDS.map((word, index) => (
+                  <span
+                    key={`${word}-${index}`}
+                    className="mr-[0.22em] inline-block overflow-hidden pb-[0.06em] align-bottom last:mr-0"
                   >
-                    {word}
-                  </motion.span>
-                </span>
-              ))}
-            </h1>
+                    <motion.span
+                      className="inline-block"
+                      initial={
+                        prefersReducedMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0, y: 22, filter: "blur(6px)" }
+                      }
+                      animate={
+                        prefersReducedMotion
+                          ? { opacity: 1 }
+                          : { opacity: 1, y: 0, filter: "blur(0px)" }
+                      }
+                      transition={
+                        prefersReducedMotion
+                          ? REDUCED_FADE
+                          : { ...HERO_SPRING, delay: index * 0.045 }
+                      }
+                    >
+                      {word}
+                    </motion.span>
+                  </span>
+                ))}
+              </h1>
+            </div>
 
             <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed font-medium text-[var(--ink-secondary)] sm:text-lg">
               Multi-organization event management with encrypted QR passes, exact capacity locks,

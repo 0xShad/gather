@@ -17,28 +17,28 @@ const CURSORS: readonly CursorSpec[] = [
     id: "shadrack",
     label: "Shadrack",
     color: "#ea580c",
-    positionClassName: "left-[8%] top-[20%] lg:left-[12%] lg:top-[22%]",
-    xPath: [0, 42, 18, -20, 0],
-    yPath: [0, 24, -14, 16, 0],
-    duration: 11,
+    positionClassName: "-top-7 -left-4 sm:-left-10",
+    xPath: [0, 72, 124, 38, 0],
+    yPath: [0, -10, 14, 6, 0],
+    duration: 6.8,
   },
   {
     id: "dex",
     label: "Dex",
     color: "#4f46e5",
-    positionClassName: "right-[9%] top-[23%] lg:right-[13%] lg:top-[25%]",
-    xPath: [0, -36, -12, 22, 0],
-    yPath: [0, 28, -16, 12, 0],
-    duration: 13,
+    positionClassName: "-top-6 -right-2 sm:-right-10",
+    xPath: [0, -68, -112, -30, 0],
+    yPath: [0, 16, -8, 12, 0],
+    duration: 7.6,
   },
   {
     id: "dog",
     label: "Dog",
     color: "#059669",
-    positionClassName: "left-[14%] bottom-[16%] lg:left-[18%] lg:bottom-[18%]",
-    xPath: [0, 48, 20, -16, 0],
-    yPath: [0, -22, 12, -10, 0],
-    duration: 12,
+    positionClassName: "-bottom-6 left-[28%] sm:left-[34%]",
+    xPath: [0, 84, 24, -56, 0],
+    yPath: [0, -12, 8, -6, 0],
+    duration: 7.2,
   },
 ] as const;
 
@@ -70,7 +70,7 @@ export function LiveMultiCursor() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 hidden overflow-hidden select-none sm:block"
+      className="pointer-events-none absolute inset-0 z-30 hidden select-none sm:block"
     >
       {CURSORS.map((cursor) => (
         <motion.div
@@ -90,6 +90,7 @@ export function LiveMultiCursor() {
               ? undefined
               : {
                   duration: cursor.duration,
+                  times: [0, 0.25, 0.55, 0.8, 1],
                   repeat: Infinity,
                   repeatType: "loop",
                   ease: "easeInOut",
