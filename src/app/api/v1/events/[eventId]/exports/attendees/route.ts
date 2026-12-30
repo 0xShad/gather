@@ -5,6 +5,7 @@ import { exportAttendeesBodySchema } from "@/server/modules/attendance/schemas";
 import { exportEventAttendeesCsv } from "@/server/modules/attendance/service";
 import { handleAttendanceRouteError } from "@/server/modules/attendance/http";
 import { errorResponse, getRequestId } from "@/server/shared/http";
+import { checkRateLimit } from "@/server/shared/rate-limit";
 
 const eventIdSchema = z.string().uuid();
 
@@ -12,6 +13,11 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
   const requestId = getRequestId(request);
 
   try {
+    const rateLimit = await checkRateLimit(request, "export");
+    if (!rateLimit.allowed && rateLimit.response) {
+      return rateLimit.response;
+    }
+
     const session = await requireAuth(request);
     const { eventId } = await context.params;
     const parsedId = eventIdSchema.safeParse(eventId);

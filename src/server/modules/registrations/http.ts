@@ -1,5 +1,5 @@
 import { UnauthorizedError } from "@/server/modules/auth/session";
-import { errorResponse } from "@/server/shared/http";
+import { errorResponse, internalErrorResponse } from "@/server/shared/http";
 import { RegistrationServiceError } from "./errors";
 
 export function handleRegistrationRouteError(error: unknown, request: Request) {
@@ -18,8 +18,5 @@ export function handleRegistrationRouteError(error: unknown, request: Request) {
     });
   }
 
-  return errorResponse("INTERNAL_ERROR", "An unexpected error occurred.", {
-    status: 500,
-    request,
-  });
+  return internalErrorResponse(error, request);
 }
