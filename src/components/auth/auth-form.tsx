@@ -4,26 +4,16 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { z } from "zod";
 import { ApiError, listOrganizations, signInEmail, signUpEmail } from "@/lib/api-client";
 import { safeNext } from "@/lib/use-auth";
 import { MODAL_SPRING, REDUCED_FADE } from "@/lib/motion";
+import { INPUT_LIMITS, validateEmail, validateName, validatePassword } from "@/lib/validation";
 import { Alert } from "@/components/ui/alert";
 import { ActionButton, useActionFeedback } from "@/components/ui/action-button";
 import { Input } from "@/components/ui/input";
 import { FieldError, Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
-
-const loginSchema = z.object({
-  email: z.string().trim().email("Enter a valid email address"),
-  password: z.string().min(1, "Enter your password"),
-});
-const signupSchema = z.object({
-  name: z.string().trim().min(1, "Enter your name").max(100),
-  email: z.string().trim().email("Enter a valid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters").max(128),
-});
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
@@ -36,6 +26,23 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [actionState, setActionState] = useActionFeedback("idle");
 
+  function validateField(field: "name" | "email" | "password", value: string) {
+    let msg: string | null = null;
+    if (field === "name") msg = validateName(value);
+    else if (field === "email") msg = validateEmail(value);
+    else if (field === "password") msg = validatePassword(value, mode);
+
+    setFieldErrors((prev) => {
+      if (!msg) {
+        if (!(field in prev)) return prev;
+        const nextErrs = { ...prev };
+        delete nextErrs[field];
+        return nextErrs;
+      }
+      return { ...prev, [field]: msg };
+    });
+  }
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
@@ -45,10 +52,18 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       email: String(form.get("email") ?? ""),
       password: String(form.get("password") ?? ""),
     };
-    const parsed = (isSignup ? signupSchema : loginSchema).safeParse(raw);
-    if (!parsed.success) {
-      const errs: Record<string, string> = {};
-      for (const issue of parsed.error.issues) errs[String(issue.path[0])] ??= issue.message;
+
+    const errs: Record<string, string> = {};
+    if (isSignup) {
+      const nameErr = validateName(raw.name);
+      if (nameErr) errs.name = nameErr;
+    }
+    const emailErr = validateEmail(raw.email);
+    if (emailErr) errs.email = emailErr;
+    const passwordErr = validatePassword(raw.password, mode);
+    if (passwordErr) errs.password = passwordErr;
+
+    if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
       setActionState("error");
       return;
@@ -56,11 +71,15 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setFieldErrors({});
     setActionState("loading");
     try {
-      const data = parsed.data as { name?: string; email: string; password: string };
+      const trimmedEmail = raw.email.trim().toLowerCase();
       if (isSignup) {
-        await signUpEmail({ name: data.name ?? "", email: data.email, password: data.password });
+        await signUpEmail({
+          name: raw.name.trim(),
+          email: trimmedEmail,
+          password: raw.password,
+        });
       } else {
-        await signInEmail({ email: data.email, password: data.password });
+        await signInEmail({ email: trimmedEmail, password: raw.password });
       }
       setActionState("success");
       if (next) {
@@ -135,9 +154,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                 name="name"
                 autoComplete="name"
                 placeholder="Ada Lovelace"
+                maxLength={INPUT_LIMITS.auth.nameMax}
                 disabled={isSubmitting}
                 invalid={!!fieldErrors.name}
                 aria-describedby="name-error"
+                onBlur={(e) => validateField("name", e.target.value)}
               />
               <FieldError id="name-error">{fieldErrors.name}</FieldError>
             </div>
@@ -150,9 +171,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               type="email"
               autoComplete="email"
               placeholder="you@organization.org"
+              maxLength={INPUT_LIMITS.auth.emailMax}
               disabled={isSubmitting}
               invalid={!!fieldErrors.email}
               aria-describedby="email-error"
+              onBlur={(e) => validateField("email", e.target.value)}
             />
             <FieldError id="email-error">{fieldErrors.email}</FieldError>
           </div>
@@ -164,9 +187,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               type="password"
               autoComplete={isSignup ? "new-password" : "current-password"}
               placeholder="••••••••"
+              maxLength={INPUT_LIMITS.auth.passwordMax}
               disabled={isSubmitting}
               invalid={!!fieldErrors.password}
               aria-describedby="password-error"
+              onBlur={(e) => validateField("password", e.target.value)}
             />
             <FieldError id="password-error">{fieldErrors.password}</FieldError>
           </div>

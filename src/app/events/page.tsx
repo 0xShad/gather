@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchPillInput } from "@/components/ui/input";
+import { INPUT_LIMITS, validateSearchQuery } from "@/lib/validation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
@@ -65,6 +66,7 @@ export default function PublicEventsPage() {
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (validateSearchQuery(searchInput) !== null) return;
     setQuery(searchInput.trim());
   }
 
@@ -120,6 +122,7 @@ export default function PublicEventsPage() {
               value={searchInput}
               onChange={setSearchInput}
               onClear={() => setQuery("")}
+              maxLength={INPUT_LIMITS.search.queryMax}
               placeholder="Search events..."
               aria-label="Search events"
               className="w-full sm:w-72"

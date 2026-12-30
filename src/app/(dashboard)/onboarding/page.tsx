@@ -4,35 +4,21 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { z } from "zod";
 import { ApiError, createOrganization } from "@/lib/api-client";
 import { MODAL_SPRING, REDUCED_FADE } from "@/lib/motion";
+import {
+  INPUT_LIMITS,
+  slugify,
+  validateOrgDescription,
+  validateOrgName,
+  validateOrgSlug,
+} from "@/lib/validation";
 import { Alert } from "@/components/ui/alert";
 import { ActionButton, useActionFeedback } from "@/components/ui/action-button";
 import { Input, inputBaseClasses } from "@/components/ui/input";
 import { FieldError, Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
-
-const schema = z.object({
-  name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
-  slug: z
-    .string()
-    .trim()
-    .min(2, "Slug must be at least 2 characters")
-    .max(60)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and single hyphens"),
-  description: z.string().trim().max(500).optional(),
-});
-
-function slugify(s: string) {
-  return s
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-}
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -45,13 +31,36 @@ export default function OnboardingPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [actionState, setActionState] = useActionFeedback("idle");
 
+  function validateField(field: "name" | "slug" | "description", value: string) {
+    let msg: string | null = null;
+    if (field === "name") msg = validateOrgName(value);
+    else if (field === "slug") msg = validateOrgSlug(value);
+    else if (field === "description") msg = validateOrgDescription(value);
+
+    setErrors((prev) => {
+      if (!msg) {
+        if (!(field in prev)) return prev;
+        const nextErrs = { ...prev };
+        delete nextErrs[field];
+        return nextErrs;
+      }
+      return { ...prev, [field]: msg };
+    });
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const parsed = schema.safeParse({ name, slug, description: description || undefined });
-    if (!parsed.success) {
-      const errs: Record<string, string> = {};
-      for (const i of parsed.error.issues) errs[String(i.path[0])] ??= i.message;
+
+    const errs: Record<string, string> = {};
+    const nameErr = validateOrgName(name);
+    if (nameErr) errs.name = nameErr;
+    const slugErr = validateOrgSlug(slug);
+    if (slugErr) errs.slug = slugErr;
+    const descErr = validateOrgDescription(description);
+    if (descErr) errs.description = descErr;
+
+    if (Object.keys(errs).length > 0) {
       setErrors(errs);
       setActionState("error");
       return;
@@ -59,7 +68,11 @@ export default function OnboardingPage() {
     setErrors({});
     setActionState("loading");
     try {
-      const org = await createOrganization(parsed.data);
+      const org = await createOrganization({
+        name: name.trim(),
+        slug: slug.trim(),
+        description: description.trim() || undefined,
+      });
       setActionState("success");
       router.replace(`/orgs/${org.id}`);
     } catch (err) {
@@ -117,6 +130,7 @@ export default function OnboardingPage() {
             <Input
               id="org-name"
               value={name}
+              maxLength={INPUT_LIMITS.org.nameMax}
               placeholder="Acme Events"
               disabled={submitting}
               invalid={!!errors.name}
@@ -124,6 +138,7 @@ export default function OnboardingPage() {
                 setName(e.target.value);
                 if (!slugTouched) setSlug(slugify(e.target.value));
               }}
+              onBlur={(e) => validateField("name", e.target.value)}
             />
             <FieldError>{errors.name}</FieldError>
           </div>
@@ -132,6 +147,7 @@ export default function OnboardingPage() {
             <Input
               id="org-slug"
               value={slug}
+              maxLength={INPUT_LIMITS.org.slugMax}
               placeholder="acme-events"
               disabled={submitting}
               invalid={!!errors.slug}
@@ -139,6 +155,7 @@ export default function OnboardingPage() {
                 setSlugTouched(true);
                 setSlug(e.target.value);
               }}
+              onBlur={(e) => validateField("slug", e.target.value)}
             />
             <FieldError>{errors.slug}</FieldError>
           </div>
@@ -148,9 +165,12 @@ export default function OnboardingPage() {
               id="org-desc"
               rows={3}
               value={description}
+              maxLength={INPUT_LIMITS.org.descriptionMax}
               placeholder="What kind of events does your team host?"
               disabled={submitting}
+              aria-invalid={!!errors.description}
               onChange={(e) => setDescription(e.target.value)}
+              onBlur={(e) => validateField("description", e.target.value)}
               className={inputBaseClasses}
             />
             <FieldError>{errors.description}</FieldError>
