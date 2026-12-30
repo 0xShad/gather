@@ -4,7 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, Xmark } from "iconoir-react";
 
-const PROMO_END_MS = new Date("2027-01-15T23:59:59Z").getTime();
+// March 1, 2027 23:59:59 in user's local timezone
+const PROMO_END_MS = new Date(2027, 2, 1, 23, 59, 59).getTime();
 
 interface TimeLeft {
   days: number;
@@ -49,15 +50,9 @@ export function PromoBanner() {
       className="relative z-50 border-b border-[#fdba74]/35 bg-gradient-to-r from-[#ea580c] via-[#f97316] to-[#c2410c] text-white"
     >
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-10 py-2 text-center text-xs sm:text-[13px]">
-        <span className="font-medium tracking-[-0.01em] text-white/95">
-          Dec 30, 2026 til Jan 15, 2027
+        <span className="font-semibold tracking-[-0.01em] text-white">
+          Launch Offer &middot; Free until Mar 1, 2027
         </span>
-
-        <span aria-hidden="true" className="text-white/50">
-          &middot;
-        </span>
-
-        <span className="font-bold tracking-[0.04em] text-white uppercase">FREE</span>
 
         <span aria-hidden="true" className="hidden text-white/50 sm:inline">
           &middot;
@@ -67,13 +62,21 @@ export function PromoBanner() {
           aria-live="off"
           className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold tracking-[0.02em] text-white tabular-nums sm:text-xs"
         >
-          <span>{timeLeft ? `${pad2(timeLeft.days)}d` : "--d"}</span>
+          <span className="rounded bg-white/15 px-1.5 py-0.5">
+            {timeLeft ? `${pad2(timeLeft.days)}d` : "--d"}
+          </span>
           <span className="text-white/60">:</span>
-          <span>{timeLeft ? `${pad2(timeLeft.hours)}h` : "--h"}</span>
+          <span className="rounded bg-white/15 px-1.5 py-0.5">
+            {timeLeft ? `${pad2(timeLeft.hours)}h` : "--h"}
+          </span>
           <span className="text-white/60">:</span>
-          <span>{timeLeft ? `${pad2(timeLeft.minutes)}m` : "--m"}</span>
+          <span className="rounded bg-white/15 px-1.5 py-0.5">
+            {timeLeft ? `${pad2(timeLeft.minutes)}m` : "--m"}
+          </span>
           <span className="text-white/60">:</span>
-          <span>{timeLeft ? `${pad2(timeLeft.seconds)}s` : "--s"}</span>
+          <span className="rounded bg-white/15 px-1.5 py-0.5">
+            {timeLeft ? `${pad2(timeLeft.seconds)}s` : "--s"}
+          </span>
         </span>
 
         <Link
