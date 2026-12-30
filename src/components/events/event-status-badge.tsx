@@ -1,3 +1,4 @@
+import { Globe, Lock } from "iconoir-react";
 import { Badge, type SemanticStatus } from "@/components/ui/badge";
 import type { EventStatus, EventVisibility } from "@/lib/events-client";
 
@@ -18,9 +19,12 @@ export function EventStatusBadge({ status }: { status: EventStatus }) {
 }
 
 export function EventVisibilityBadge({ visibility }: { visibility: EventVisibility }) {
+  const isPublic = visibility === "PUBLIC";
+  const Icon = isPublic ? Globe : Lock;
   return (
-    <Badge tone={visibility === "PUBLIC" ? "info" : "warning"}>
-      {visibility === "PUBLIC" ? "Public" : "Unlisted"}
-    </Badge>
+    <span className="inline-flex items-center gap-1.5 text-xs leading-none font-medium text-[var(--ink-muted)]">
+      <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+      <span>{isPublic ? "Public" : "Unlisted"}</span>
+    </span>
   );
 }

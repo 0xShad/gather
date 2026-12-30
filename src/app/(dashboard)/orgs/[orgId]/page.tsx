@@ -78,9 +78,23 @@ export default function OrgOverviewPage() {
           initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
           animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
           transition={prefersReducedMotion ? REDUCED_FADE : CARD_SPRING}
-          className="flex min-h-[280px] flex-col justify-between gap-4 rounded-[22px] bg-[var(--spotlight-bg)] px-5 py-[18px] text-[var(--spotlight-ink)]"
+          className="relative flex min-h-[280px] flex-col justify-between gap-4 overflow-hidden rounded-[22px] bg-[var(--spotlight-bg)] px-5 py-[18px] text-[var(--spotlight-ink)]"
         >
-          <div className="space-y-3">
+          {!prefersReducedMotion ? (
+            <motion.div
+              aria-hidden="true"
+              initial={{ x: "-120%" }}
+              animate={{ x: "220%" }}
+              transition={{
+                repeat: Infinity,
+                repeatDelay: 4.5,
+                duration: 2.4,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/10 to-transparent"
+            />
+          ) : null}
+          <div className="relative z-10 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[10px] font-semibold tracking-[0.08em] text-[var(--spotlight-ink-muted)] uppercase">
                 Event Operations
@@ -110,7 +124,7 @@ export default function OrgOverviewPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="relative z-10 flex flex-wrap items-center gap-3 pt-2">
             <Link
               href={`/orgs/${org.id}/events/new`}
               className="inline-flex items-center gap-3 rounded-[12px] bg-[var(--surface-elevated)] px-[18px] py-[12px] text-[14px] font-semibold text-[var(--ink-primary)] transition-opacity hover:opacity-90"

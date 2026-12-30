@@ -152,15 +152,15 @@ export default function EditOrgEventPage() {
             <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
             <span>Back to events</span>
           </Link>
-          <div className="mt-2 flex flex-wrap items-center gap-2.5">
+          <div className="mt-2 flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[38px]">
               {event ? event.title : "Edit Event"}
             </h1>
             {event ? (
-              <>
+              <div className="flex flex-wrap items-center gap-3">
                 <EventStatusBadge status={event.status} />
                 <EventVisibilityBadge visibility={event.visibility} />
-              </>
+              </div>
             ) : null}
           </div>
         </div>

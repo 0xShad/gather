@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Calendar, Crown, QrCode, ShieldCheck } from "iconoir-react";
 import { cn } from "@/lib/utils";
 
 export type SemanticStatus = "neutral" | "info" | "positive" | "warning" | "danger";
@@ -18,16 +19,12 @@ const statusMap: Record<Tone, SemanticStatus> = {
   red: "danger",
 };
 
-const statusClasses: Record<SemanticStatus, string> = {
-  neutral:
-    "bg-[var(--status-neutral-soft)] text-[var(--status-neutral)] border-[var(--status-neutral-border)]",
-  info: "bg-[var(--status-info-soft)] text-[var(--status-info)] border-[var(--status-info-border)]",
-  positive:
-    "bg-[var(--status-positive-soft)] text-[var(--status-positive)] border-[var(--status-positive-border)]",
-  warning:
-    "bg-[var(--status-warning-soft)] text-[var(--status-warning)] border-[var(--status-warning-border)]",
-  danger:
-    "bg-[var(--status-danger-soft)] text-[var(--status-danger)] border-[var(--status-danger-border)]",
+const statusTextClasses: Record<SemanticStatus, string> = {
+  neutral: "text-[var(--ink-secondary)]",
+  info: "text-[var(--ink-secondary)]",
+  positive: "text-[var(--ink-primary)]",
+  warning: "text-[var(--status-warning)]",
+  danger: "text-[var(--status-danger)]",
 };
 
 const dotClasses: Record<SemanticStatus, string> = {
@@ -40,7 +37,7 @@ const dotClasses: Record<SemanticStatus, string> = {
 
 export function Badge({
   tone = "neutral",
-  dot = false,
+  dot = true,
   count,
   className,
   children,
@@ -54,8 +51,8 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] leading-none font-semibold",
-        statusClasses[semantic],
+        "inline-flex items-center gap-1.5 text-xs leading-none font-medium",
+        statusTextClasses[semantic],
         className
       )}
       {...props}
@@ -68,9 +65,7 @@ export function Badge({
       ) : null}
       {children}
       {count !== undefined ? (
-        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--surface-elevated)] px-1 font-mono text-[10px] font-semibold text-[var(--ink-secondary)] tabular-nums">
-          {count}
-        </span>
+        <span className="font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">{count}</span>
       ) : null}
     </span>
   );
@@ -83,18 +78,27 @@ export const ROLE_LABELS = {
   CHECKIN_STAFF: "Check-in staff",
 } as const;
 
-const roleTone: Record<string, SemanticStatus> = {
-  OWNER: "info",
-  ADMIN: "positive",
-  ORGANIZER: "warning",
-  CHECKIN_STAFF: "neutral",
+type RoleIcon = React.ComponentType<React.SVGProps<SVGSVGElement>>;
+
+const roleIcons: Record<string, RoleIcon> = {
+  OWNER: Crown,
+  ADMIN: ShieldCheck,
+  ORGANIZER: Calendar,
+  CHECKIN_STAFF: QrCode,
 };
 
-export function RoleBadge({ role }: { role: string }) {
+export function RoleBadge({ role, className }: { role: string; className?: string }) {
   const label = (ROLE_LABELS as Record<string, string>)[role] ?? role;
+  const Icon = roleIcons[role];
   return (
-    <Badge tone={roleTone[role] ?? "neutral"} dot>
-      {label}
-    </Badge>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 font-mono text-[11px] leading-none font-medium tracking-[0.06em] text-[var(--ink-muted)] uppercase",
+        className
+      )}
+    >
+      {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" /> : null}
+      <span>{label}</span>
+    </span>
   );
 }

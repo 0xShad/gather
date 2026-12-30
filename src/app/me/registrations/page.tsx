@@ -191,7 +191,7 @@ function RegistrationsContent() {
               >
                 <div className="flex flex-col justify-between gap-4 rounded-[18px] bg-[var(--surface-elevated)] px-5 py-[18px] sm:flex-row sm:items-center">
                   <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-3">
                       <Badge tone={item.status === "REGISTERED" ? "positive" : "danger"} dot>
                         {item.status}
                       </Badge>
