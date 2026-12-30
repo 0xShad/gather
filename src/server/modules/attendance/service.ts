@@ -3,6 +3,11 @@ import { prisma } from "@/server/db/prisma";
 import { safeRecordAuditLog } from "@/server/modules/audit/service";
 import { buildAttendeesCsv, type AttendeeExportRow } from "./csv";
 import { AttendanceForbiddenError, AttendanceNotFoundError } from "./errors";
+import {
+  buildDailyActivitySeries,
+  getDailyWindowStart,
+  type DailyActivityPoint,
+} from "./org-analytics";
 import { MAX_CSV_EXPORT_ROWS, type ExportAttendeesInput } from "./schemas";
 
 const ORGANIZER_ROLES = new Set<OrganizationRole>(["OWNER", "ADMIN", "ORGANIZER"]);
@@ -22,6 +27,7 @@ export interface EventAnalyticsSummaryDto {
   remainingCapacity: number | null;
   attendanceRate: number;
   recentCheckIns: RecentCheckInDto[];
+  dailySeries?: DailyActivityPoint[];
 }
 
 export interface ExportEventAttendeesCsvResult {
@@ -77,41 +83,64 @@ export async function getEventAnalyticsSummary(
   eventId: string
 ): Promise<EventAnalyticsSummaryDto> {
   const event = await requireOrganizerEventAccess(actorUserId, eventId);
+  const now = new Date();
+  const windowStart = getDailyWindowStart(now);
 
-  const [totalRegistrations, canceledRegistrations, checkedInCount, recentCheckInRows] =
-    await Promise.all([
-      prisma.registration.count({
-        where: { eventId, status: "REGISTERED" },
-      }),
-      prisma.registration.count({
-        where: { eventId, status: "CANCELED" },
-      }),
-      prisma.checkIn.count({
-        where: { eventId },
-      }),
-      prisma.checkIn.findMany({
-        where: { eventId },
-        orderBy: { checkedInAt: "desc" },
-        take: 10,
-        select: {
-          id: true,
-          checkedInAt: true,
-          ticket: {
-            select: {
-              registration: {
-                select: {
-                  attendee: {
-                    select: {
-                      name: true,
-                    },
+  const [
+    totalRegistrations,
+    canceledRegistrations,
+    checkedInCount,
+    recentCheckInRows,
+    recentRegistrationDates,
+    recentCheckInDates,
+  ] = await Promise.all([
+    prisma.registration.count({
+      where: { eventId, status: "REGISTERED" },
+    }),
+    prisma.registration.count({
+      where: { eventId, status: "CANCELED" },
+    }),
+    prisma.checkIn.count({
+      where: { eventId },
+    }),
+    prisma.checkIn.findMany({
+      where: { eventId },
+      orderBy: { checkedInAt: "desc" },
+      take: 10,
+      select: {
+        id: true,
+        checkedInAt: true,
+        ticket: {
+          select: {
+            registration: {
+              select: {
+                attendee: {
+                  select: {
+                    name: true,
                   },
                 },
               },
             },
           },
         },
-      }),
-    ]);
+      },
+    }),
+    prisma.registration.findMany({
+      where: {
+        eventId,
+        status: "REGISTERED",
+        registeredAt: { gte: windowStart },
+      },
+      select: { registeredAt: true },
+    }),
+    prisma.checkIn.findMany({
+      where: {
+        eventId,
+        checkedInAt: { gte: windowStart },
+      },
+      select: { checkedInAt: true },
+    }),
+  ]);
 
   const capacity = event.capacity;
   const remainingCapacity = capacity !== null ? Math.max(0, capacity - totalRegistrations) : null;
@@ -124,6 +153,12 @@ export async function getEventAnalyticsSummary(
     checkedInAt: row.checkedInAt.toISOString(),
   }));
 
+  const dailySeries = buildDailyActivitySeries(
+    (recentRegistrationDates ?? []).map((r) => r.registeredAt),
+    (recentCheckInDates ?? []).map((c) => c.checkedInAt),
+    now
+  );
+
   return {
     eventId,
     totalRegistrations,
@@ -133,6 +168,7 @@ export async function getEventAnalyticsSummary(
     remainingCapacity,
     attendanceRate,
     recentCheckIns,
+    dailySeries,
   };
 }
 
