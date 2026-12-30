@@ -3,17 +3,29 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Check, Eye, EyeClosed } from "iconoir-react";
 import { motion, useReducedMotion } from "motion/react";
+import { useForm, type Resolver } from "react-hook-form";
+import { toast } from "sonner";
 import { ApiError, listOrganizations, signInEmail, signUpEmail } from "@/lib/api-client";
-import { safeNext } from "@/lib/use-auth";
+import { getPasswordStrengthChecks, signInSchema, signUpSchema } from "@/lib/auth-schemas";
 import { MODAL_SPRING, REDUCED_FADE } from "@/lib/motion";
-import { INPUT_LIMITS, validateEmail, validateName, validatePassword } from "@/lib/validation";
-import { Alert } from "@/components/ui/alert";
+import { safeNext } from "@/lib/use-auth";
+import { cn } from "@/lib/utils";
+import { INPUT_LIMITS } from "@/lib/validation";
 import { ActionButton, useActionFeedback } from "@/components/ui/action-button";
+import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { FieldError, Label } from "@/components/ui/label";
-import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
+import { ThemeToggle } from "@/components/theme/theme-provider";
+
+type AuthFormValues = {
+  name?: string;
+  email: string;
+  password: string;
+};
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
@@ -23,65 +35,55 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const prefersReducedMotion = useReducedMotion();
 
   const [error, setError] = React.useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
+  const [showPassword, setShowPassword] = React.useState(false);
   const [actionState, setActionState] = useActionFeedback("idle");
 
-  function validateField(field: "name" | "email" | "password", value: string) {
-    let msg: string | null = null;
-    if (field === "name") msg = validateName(value);
-    else if (field === "email") msg = validateEmail(value);
-    else if (field === "password") msg = validatePassword(value, mode);
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<AuthFormValues>({
+    resolver: zodResolver(isSignup ? signUpSchema : signInSchema) as Resolver<AuthFormValues>,
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      name: "",
+      email: "",
+      password: "",
+    },
+  });
 
-    setFieldErrors((prev) => {
-      if (!msg) {
-        if (!(field in prev)) return prev;
-        const nextErrs = { ...prev };
-        delete nextErrs[field];
-        return nextErrs;
-      }
-      return { ...prev, [field]: msg };
-    });
-  }
+  const passwordValue = watch("password") ?? "";
+  const passwordChecks = getPasswordStrengthChecks(passwordValue);
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  const passwordRequirements = [
+    { key: "minLength", label: "At least 8 characters", met: passwordChecks.minLength },
+    { key: "hasUpper", label: "One uppercase letter (A–Z)", met: passwordChecks.hasUpper },
+    { key: "hasLower", label: "One lowercase letter (a–z)", met: passwordChecks.hasLower },
+    { key: "hasNumber", label: "One number (0–9)", met: passwordChecks.hasNumber },
+    { key: "hasSymbol", label: "One symbol (!@#$...)", met: passwordChecks.hasSymbol },
+  ] as const;
+
+  async function onValid(values: AuthFormValues) {
     setError(null);
-    const form = new FormData(e.currentTarget);
-    const raw = {
-      name: String(form.get("name") ?? ""),
-      email: String(form.get("email") ?? ""),
-      password: String(form.get("password") ?? ""),
-    };
-
-    const errs: Record<string, string> = {};
-    if (isSignup) {
-      const nameErr = validateName(raw.name);
-      if (nameErr) errs.name = nameErr;
-    }
-    const emailErr = validateEmail(raw.email);
-    if (emailErr) errs.email = emailErr;
-    const passwordErr = validatePassword(raw.password, mode);
-    if (passwordErr) errs.password = passwordErr;
-
-    if (Object.keys(errs).length > 0) {
-      setFieldErrors(errs);
-      setActionState("error");
-      return;
-    }
-    setFieldErrors({});
     setActionState("loading");
     try {
-      const trimmedEmail = raw.email.trim().toLowerCase();
+      const normalizedEmail = values.email.trim().toLowerCase();
       if (isSignup) {
         await signUpEmail({
-          name: raw.name.trim(),
-          email: trimmedEmail,
-          password: raw.password,
+          name: (values.name ?? "").trim(),
+          email: normalizedEmail,
+          password: values.password,
         });
       } else {
-        await signInEmail({ email: trimmedEmail, password: raw.password });
+        await signInEmail({
+          email: normalizedEmail,
+          password: values.password,
+        });
       }
       setActionState("success");
+      toast.success(isSignup ? "Account created. Welcome to Gather!" : "Signed in successfully.");
       if (next) {
         router.replace(safeNext(next, "/orgs"));
         return;
@@ -93,9 +95,16 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       const orgs = await listOrganizations().catch(() => null);
       router.replace(orgs && orgs.length === 0 ? "/onboarding" : "/orgs");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      const message =
+        err instanceof ApiError ? err.message : "Something went wrong. Please try again.";
+      setError(message);
+      toast.error(message);
       setActionState("error");
     }
+  }
+
+  function onInvalid() {
+    setActionState("error");
   }
 
   const suffix = next ? `?next=${encodeURIComponent(next)}` : "";
@@ -144,56 +153,101 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </p>
         </div>
 
-        <form onSubmit={onSubmit} noValidate className="space-y-4">
+        <form onSubmit={handleSubmit(onValid, onInvalid)} noValidate className="space-y-4">
           {error ? <Alert kind="error">{error}</Alert> : null}
           {isSignup ? (
             <div>
               <Label htmlFor="name">Name</Label>
               <Input
                 id="name"
-                name="name"
                 autoComplete="name"
                 placeholder="Ada Lovelace"
-                maxLength={INPUT_LIMITS.auth.nameMax}
+                maxLength={80}
                 disabled={isSubmitting}
-                invalid={!!fieldErrors.name}
+                invalid={!!errors.name}
                 aria-describedby="name-error"
-                onBlur={(e) => validateField("name", e.target.value)}
+                {...register("name")}
               />
-              <FieldError id="name-error">{fieldErrors.name}</FieldError>
+              <FieldError id="name-error">{errors.name?.message}</FieldError>
             </div>
           ) : null}
           <div>
             <Label htmlFor="email">Email</Label>
             <Input
               id="email"
-              name="email"
               type="email"
               autoComplete="email"
               placeholder="you@organization.org"
               maxLength={INPUT_LIMITS.auth.emailMax}
               disabled={isSubmitting}
-              invalid={!!fieldErrors.email}
+              invalid={!!errors.email}
               aria-describedby="email-error"
-              onBlur={(e) => validateField("email", e.target.value)}
+              {...register("email")}
             />
-            <FieldError id="email-error">{fieldErrors.email}</FieldError>
+            <FieldError id="email-error">{errors.email?.message}</FieldError>
           </div>
           <div>
             <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete={isSignup ? "new-password" : "current-password"}
-              placeholder="••••••••"
-              maxLength={INPUT_LIMITS.auth.passwordMax}
-              disabled={isSubmitting}
-              invalid={!!fieldErrors.password}
-              aria-describedby="password-error"
-              onBlur={(e) => validateField("password", e.target.value)}
-            />
-            <FieldError id="password-error">{fieldErrors.password}</FieldError>
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete={isSignup ? "new-password" : "current-password"}
+                placeholder="••••••••"
+                maxLength={INPUT_LIMITS.auth.passwordMax}
+                disabled={isSubmitting}
+                invalid={!!errors.password}
+                aria-describedby="password-error"
+                className="pr-10"
+                {...register("password")}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                disabled={isSubmitting}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                className="absolute top-1/2 right-2.5 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)] disabled:pointer-events-none disabled:opacity-50"
+              >
+                {showPassword ? (
+                  <EyeClosed className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                )}
+              </button>
+            </div>
+            <FieldError id="password-error">{errors.password?.message}</FieldError>
+
+            {isSignup ? (
+              <ul
+                aria-label="Password requirements"
+                className="mt-2.5 grid grid-cols-1 gap-1 text-xs sm:grid-cols-2"
+              >
+                {passwordRequirements.map((req) => (
+                  <li
+                    key={req.key}
+                    className={cn(
+                      "flex items-center gap-1.5 transition-colors",
+                      req.met ? "text-[var(--status-success)]" : "text-[var(--ink-muted)]"
+                    )}
+                  >
+                    {req.met ? (
+                      <Check
+                        className="h-3.5 w-3.5 shrink-0"
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="mx-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-60"
+                      />
+                    )}
+                    <span>{req.label}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
           <ActionButton
             type="submit"
