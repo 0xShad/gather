@@ -32,7 +32,7 @@ export const options = {
 
 const SEARCH_TERMS = ["summit", "workshop", "meetup", "conference", "demo"];
 
-export default function () {
+export default function browsingScenario() {
   // 1. Public event catalog listing (paginated)
   const listRes = http.get(`${BASE_URL}/api/v1/public/events?limit=20&upcomingOnly=true`, {
     tags: { endpoint: "public_events_list" },
