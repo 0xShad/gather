@@ -2,15 +2,16 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Calendar, MapPin, Ticket } from "lucide-react";
+import { ArrowRight, Calendar, MapPin, QrCode } from "iconoir-react";
 import { TimezoneDate } from "@/components/events/timezone-date";
 import { TicketStatusBadge } from "@/components/tickets/qr-code-card";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ThemeToggle } from "@/components/theme/theme-provider";
+import { SoundToggle } from "@/components/sound/sound-provider";
 import { listMyRegistrations, type MyRegistrationItem } from "@/lib/tickets-client";
 import { AuthGate, useUser } from "@/lib/use-auth";
 
@@ -61,32 +62,52 @@ function RegistrationsContent() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link href="/" className="text-lg font-bold text-indigo-700">
-            Gather
+    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+      <header className="glass-surface sticky top-0 z-30 border-b border-[var(--border-hairline)]">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/gather_icon.png"
+              alt="Gather"
+              width={24}
+              height={24}
+              className="h-6 w-6 rounded-[6px] object-cover"
+            />
+            <span className="text-[16px] font-bold tracking-[-0.03em] text-[var(--ink-primary)]">
+              Gather
+            </span>
           </Link>
-          <div className="flex items-center gap-4 text-sm">
-            <Link href="/events" className="font-medium text-slate-600 hover:text-slate-900">
+          <div className="flex items-center gap-2.5 text-xs">
+            <ThemeToggle />
+            <SoundToggle />
+            <Link
+              href="/events"
+              className="rounded-full px-3 py-1.5 font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+            >
               Browse Events
             </Link>
             {user?.email ? (
-              <span className="hidden text-slate-500 sm:inline">{user.email}</span>
+              <span className="hidden text-[var(--ink-muted)] sm:inline">{user.email}</span>
             ) : null}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-4xl px-4 py-8 pb-16 sm:px-6">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">My Registrations</h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="text-[10px] font-semibold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+              Attendee Passes
+            </p>
+            <h1 className="mt-1 text-3xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[38px]">
+              My Registrations
+            </h1>
+            <p className="mt-1 text-sm text-[var(--ink-muted)]">
               View your registered events and open your QR ticket for check-in.
             </p>
           </div>
-          <Link href="/events" className={buttonClasses("outline", "sm")}>
+          <Link href="/events" className={buttonClasses("outline", "sm", "rounded-full")}>
             Explore events
           </Link>
         </div>
@@ -103,13 +124,13 @@ function RegistrationsContent() {
         ) : null}
 
         {loading ? (
-          <div className="space-y-4">
-            <Skeleton className="h-32 w-full rounded-xl" />
-            <Skeleton className="h-32 w-full rounded-xl" />
+          <div className="space-y-3">
+            <Skeleton className="h-32 w-full rounded-[22px]" />
+            <Skeleton className="h-32 w-full rounded-[22px]" />
           </div>
         ) : items.length === 0 ? (
           <EmptyState
-            icon={<Ticket className="h-8 w-8" aria-hidden="true" />}
+            icon={<QrCode className="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />}
             title="No registrations yet"
             description="When you register for an event, your confirmation and QR ticket will appear here."
             action={
@@ -119,34 +140,45 @@ function RegistrationsContent() {
             }
           />
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {items.map((item) => (
-              <Card key={item.id} className="transition-shadow hover:shadow-sm">
-                <CardContent className="flex flex-col justify-between gap-4 pt-6 sm:flex-row sm:items-center">
+              <div
+                key={item.id}
+                className="rounded-[22px] bg-[var(--surface-subtle)] p-2 transition-colors hover:bg-[var(--surface-muted)]"
+              >
+                <div className="flex flex-col justify-between gap-4 rounded-[18px] bg-[var(--surface-elevated)] px-5 py-[18px] sm:flex-row sm:items-center">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={item.status === "REGISTERED" ? "emerald" : "red"}>
+                      <Badge tone={item.status === "REGISTERED" ? "positive" : "danger"} dot>
                         {item.status}
                       </Badge>
                       {item.ticket ? <TicketStatusBadge status={item.ticket.status} /> : null}
-                      <span className="text-xs font-medium text-indigo-700">
+                      <span className="text-[11px] font-semibold text-[var(--accent-ink)]">
                         {item.event.organization.name}
                       </span>
                     </div>
 
-                    <h2 className="text-lg font-semibold text-slate-900">
+                    <h2 className="text-lg font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
                       <Link href={`/events/${item.event.id}`} className="hover:underline">
                         {item.event.title}
                       </Link>
                     </h2>
 
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-muted)]">
                       <span className="inline-flex items-center gap-1.5">
-                        <Calendar className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                        <Calendar
+                          className="h-3.5 w-3.5 shrink-0"
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
                         <TimezoneDate iso={item.event.startsAt} />
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <MapPin className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                        <MapPin
+                          className="h-3.5 w-3.5 shrink-0"
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
                         {item.event.venueName}
                       </span>
                     </div>
@@ -158,14 +190,18 @@ function RegistrationsContent() {
                         href={`/me/registrations/${item.id}/ticket`}
                         className={buttonClasses("primary", "md", "w-full sm:w-auto")}
                       >
-                        <Ticket className="h-4 w-4" aria-hidden="true" />
-                        View QR Ticket
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                        <span>View QR Ticket</span>
+                        <ArrowRight
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
                       </Link>
                     ) : null}
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             ))}
 
             {nextCursor ? (

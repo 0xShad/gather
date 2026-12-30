@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Calendar, MapPin } from "lucide-react";
+import { ArrowLeft, Calendar, MapPin } from "iconoir-react";
 import { TimezoneDate } from "@/components/events/timezone-date";
 import { QrScanner } from "@/components/scanner/qr-scanner";
 import { Alert } from "@/components/ui/alert";
@@ -36,14 +36,14 @@ export default function EventScannerPage() {
   }, [eventId]);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href={`/orgs/${orgId}/events/${eventId}`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to event
+          <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+          <span>Back to event</span>
         </Link>
       </div>
 
@@ -55,18 +55,21 @@ export default function EventScannerPage() {
       ) : error ? (
         <Alert kind="error">{error}</Alert>
       ) : event ? (
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Check-In Scanner: {event.title}
+        <div className="space-y-1.5">
+          <p className="text-[10px] font-semibold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
+            Door Check-In
+          </p>
+          <h1 className="text-2xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-3xl">
+            {event.title}
           </h1>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-muted)]">
             <span className="inline-flex items-center gap-1.5">
-              <Calendar className="h-4 w-4 text-slate-400" aria-hidden="true" />
+              <Calendar className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
               <TimezoneDate iso={event.startsAt} />
             </span>
             {event.venueName ? (
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
                 {event.venueName}
               </span>
             ) : null}

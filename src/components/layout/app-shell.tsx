@@ -3,29 +3,48 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
-  CalendarDays,
+  Calendar,
   Compass,
-  LayoutDashboard,
+  Group,
   LogOut,
   Menu,
-  Ticket,
-  Users,
-  X,
-} from "lucide-react";
+  NavArrowDown,
+  Plus,
+  QrCode,
+  ViewGrid,
+  Xmark,
+} from "iconoir-react";
 import { listOrganizations, signOut, type Organization } from "@/lib/api-client";
 import { useUser } from "@/lib/use-auth";
+import { ICON_SPRING, MODAL_SPRING, NAV_SPRING, REDUCED_FADE, REDUCED_INSTANT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { OrgSwitcher } from "@/components/layout/org-switcher";
+import { ThemeToggle } from "@/components/theme/theme-provider";
+import { SoundToggle } from "@/components/sound/sound-provider";
+
+function getInitials(name?: string | null, email?: string | null) {
+  const source = (name || email || "G").trim();
+  const parts = source.split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
 
 export function AppShell({ orgId, children }: { orgId: string; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const user = useUser();
+  const prefersReducedMotion = useReducedMotion();
+
   const [orgs, setOrgs] = React.useState<Organization[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [navOpen, setNavOpen] = React.useState(false);
+  const [accountOpen, setAccountOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const accountRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     const ctrl = new AbortController();
@@ -36,17 +55,47 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
     return () => ctrl.abort();
   }, []);
 
-  React.useEffect(() => setNavOpen(false), [pathname]);
+  React.useEffect(() => {
+    setNavOpen(false);
+    setAccountOpen(false);
+  }, [pathname]);
+
+  React.useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNavOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navOpen]);
+
+  React.useEffect(() => {
+    if (!accountOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+        setAccountOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAccountOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [accountOpen]);
 
   const base = `/orgs/${orgId}`;
   const nav = [
-    { href: base, label: "Overview", icon: LayoutDashboard, exact: true },
-    { href: `${base}/events`, label: "Events", icon: CalendarDays },
-    { href: `${base}/members`, label: "Members & Roles", icon: Users },
+    { href: base, label: "Overview", icon: ViewGrid, exact: true },
+    { href: `${base}/events`, label: "Events", icon: Calendar },
+    { href: `${base}/members`, label: "Members", icon: Group },
   ];
   const secondaryNav = [
     { href: "/events", label: "Browse Events", icon: Compass },
-    { href: "/me/registrations", label: "My Tickets", icon: Ticket },
+    { href: "/me/registrations", label: "My Tickets", icon: QrCode },
   ];
 
   async function onSignOut() {
@@ -58,46 +107,33 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
     }
   }
 
-  return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 lg:pl-72">
-        <button
-          type="button"
-          className="rounded-md p-2 text-slate-700 hover:bg-slate-100 lg:hidden"
-          aria-label={navOpen ? "Close navigation" : "Open navigation"}
-          aria-expanded={navOpen}
-          onClick={() => setNavOpen((o) => !o)}
-        >
-          {navOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
-        <span className="font-semibold text-slate-900 lg:hidden">Gather</span>
-        <div className="ml-auto flex items-center gap-3">
-          <span className="hidden max-w-48 truncate text-sm text-slate-600 sm:block">
-            {user?.email}
-          </span>
-          <button
-            type="button"
-            onClick={onSignOut}
-            disabled={signingOut}
-            className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            {signingOut ? "Signing out…" : "Sign out"}
-          </button>
-        </div>
-      </header>
+  const initials = getInitials(user?.name, user?.email);
 
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-30 w-64 border-r border-slate-200 bg-white p-4 transition-transform lg:translate-x-0",
-          navOpen ? "translate-x-0" : "-translate-x-full"
-        )}
-      >
-        <Link href="/orgs" className="mb-4 block px-1 text-xl font-bold text-indigo-700">
-          Gather
+  const renderSidebarContent = (isMobile: boolean) => (
+    <div className="flex h-full flex-col justify-between gap-6">
+      <div className="flex flex-col gap-5">
+        <Link href="/orgs" className="flex items-center gap-2.5 pl-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/gather_icon.png"
+            alt="Gather"
+            width={26}
+            height={26}
+            className="h-[26px] w-[26px] rounded-[6px] object-cover"
+          />
+          <div className="leading-none">
+            <span className="block text-[22px] font-bold tracking-[-0.03em] text-[var(--ink-primary)]">
+              Gather
+            </span>
+            <span className="block text-[10px] font-medium tracking-[0.04em] text-[var(--ink-muted)] uppercase">
+              Event Ops
+            </span>
+          </div>
         </Link>
+
         <OrgSwitcher organizations={orgs} currentId={orgId} loading={loading} />
-        <nav aria-label="Primary" className="mt-6 space-y-1">
+
+        <nav aria-label="Primary" className="flex flex-col gap-1.5">
           {nav.map((item) => {
             const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
             const Icon = item.icon;
@@ -107,18 +143,43 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
-                  active ? "bg-indigo-50 text-indigo-700" : "text-slate-700 hover:bg-slate-100"
+                  "relative flex h-[46px] items-center gap-3 rounded-[30px] px-4 text-[15px] transition-colors",
+                  active
+                    ? "font-semibold text-[var(--ink-primary)]"
+                    : "font-normal text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
                 )}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                {item.label}
+                {active && !isMobile ? (
+                  <motion.span
+                    layoutId="app-nav-active"
+                    transition={prefersReducedMotion ? REDUCED_INSTANT : NAV_SPRING}
+                    className="absolute inset-0 rounded-[30px] bg-[var(--surface-subtle)]"
+                  />
+                ) : active && isMobile ? (
+                  <span className="absolute inset-0 rounded-[30px] bg-[var(--surface-subtle)]" />
+                ) : null}
+                <Icon
+                  className="relative z-10 h-5 w-5 shrink-0"
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+                <span className="relative z-10 truncate">{item.label}</span>
               </Link>
             );
           })}
         </nav>
-        <div className="my-4 border-t border-slate-200" />
-        <nav aria-label="Attendee" className="space-y-1">
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <Link
+          href={`${base}/events/new`}
+          className="flex items-center justify-center gap-2 rounded-[24px] bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--ink-inverse)] transition-colors hover:bg-[var(--accent-primary-hover)]"
+        >
+          <Plus className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <span>New event</span>
+        </Link>
+
+        <nav aria-label="Attendee" className="flex flex-col gap-1">
           {secondaryNav.map((item) => {
             const active = pathname.startsWith(item.href);
             const Icon = item.icon;
@@ -128,29 +189,191 @@ export function AppShell({ orgId, children }: { orgId: string; children: React.R
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
-                  active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100"
+                  "flex items-center gap-2.5 rounded-[20px] py-2 pl-4 pr-3 text-[13px] transition-colors",
+                  active
+                    ? "bg-[var(--surface-subtle)] font-semibold text-[var(--ink-primary)]"
+                    : "font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
                 )}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                {item.label}
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <span className="truncate">{item.label}</span>
               </Link>
             );
           })}
         </nav>
-      </aside>
-      {navOpen ? (
-        <button
-          type="button"
-          aria-label="Close navigation"
-          className="fixed inset-0 z-20 bg-slate-900/40 lg:hidden"
-          onClick={() => setNavOpen(false)}
-        />
-      ) : null}
 
-      <main className="px-4 py-8 lg:pl-72 lg:pr-8">
-        <div className="mx-auto max-w-5xl">{children}</div>
-      </main>
+        <div className="flex items-center justify-between gap-2.5 rounded-[24px] bg-[var(--surface-subtle)] px-3.5 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-ink)]">
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-[var(--ink-primary)]">
+                {user?.name || "Organizer"}
+              </p>
+              <p className="truncate text-[11px] text-[var(--ink-muted)]">{user?.email}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onSignOut}
+            disabled={signingOut}
+            aria-label="Sign out"
+            title="Sign out"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--ink-primary)] disabled:opacity-50"
+          >
+            <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+      {/* Mobile Topbar (< lg) */}
+      <header className="glass-surface sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--border-hairline)] px-4 lg:hidden">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
+            aria-label={navOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={navOpen}
+            onClick={() => setNavOpen((o) => !o)}
+          >
+            {navOpen ? (
+              <Xmark className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+            )}
+          </button>
+          <Link href="/orgs" className="flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/gather_icon.png"
+              alt="Gather"
+              width={24}
+              height={24}
+              className="h-6 w-6 rounded-[6px] object-cover"
+            />
+            <span className="text-[15px] font-bold tracking-[-0.03em]">Gather</span>
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <SoundToggle />
+        </div>
+      </header>
+
+      {/* Mobile Slide-Out Drawer */}
+      <AnimatePresence>
+        {navOpen ? (
+          <div className="fixed inset-0 z-40 lg:hidden">
+            <motion.button
+              type="button"
+              aria-label="Close navigation"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setNavOpen(false)}
+              className="fixed inset-0 bg-[var(--surface-scrim)] backdrop-blur-xs"
+            />
+            <motion.aside
+              initial={prefersReducedMotion ? { opacity: 0 } : { x: "-100%" }}
+              animate={prefersReducedMotion ? { opacity: 1 } : { x: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { x: "-100%" }}
+              transition={prefersReducedMotion ? REDUCED_FADE : MODAL_SPRING}
+              className="relative z-10 h-full w-[min(86vw,300px)] border-r border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-5 shadow-[var(--shadow-modal)]"
+            >
+              {renderSidebarContent(true)}
+            </motion.aside>
+          </div>
+        ) : null}
+      </AnimatePresence>
+
+      {/* Centered Desktop Container */}
+      <div className="mx-auto flex w-full max-w-[1320px] items-start gap-8 px-4 py-4 sm:px-6 lg:gap-14 lg:px-8 lg:py-5">
+        {/* Desktop Sticky Left Sidebar */}
+        <aside className="sticky top-5 hidden h-[calc(100vh-2.5rem)] w-[216px] shrink-0 lg:flex lg:flex-col">
+          {renderSidebarContent(false)}
+        </aside>
+
+        {/* Main Content Column */}
+        <div className="min-w-0 flex-1 pb-12">
+          {/* Desktop Top-Right Utility Bar */}
+          <div className="mb-4 hidden h-[42px] items-center justify-end gap-2.5 lg:flex">
+            <ThemeToggle className="h-[42px] w-[42px]" />
+            <SoundToggle className="h-[42px] w-[42px]" />
+
+            <div ref={accountRef} className="relative">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={accountOpen}
+                onClick={() => setAccountOpen((o) => !o)}
+                className="flex h-[42px] items-center gap-2.5 rounded-[30px] bg-[var(--surface-subtle)] py-[5px] pr-3 pl-[5px] text-[13px] font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-muted)]"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-ink)]">
+                  {initials}
+                </span>
+                <span className="max-w-36 truncate">{user?.name || user?.email || "Account"}</span>
+                <NavArrowDown
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <AnimatePresence>
+                {accountOpen ? (
+                  <motion.div
+                    role="menu"
+                    initial={
+                      prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.97 }
+                    }
+                    animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.97 }}
+                    transition={prefersReducedMotion ? REDUCED_FADE : ICON_SPRING}
+                    className="absolute right-0 z-40 mt-2 w-56 rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-2 shadow-[var(--shadow-modal)]"
+                  >
+                    <div className="border-b border-[var(--border-hairline)] px-3 py-2">
+                      <p className="truncate text-xs font-semibold text-[var(--ink-primary)]">
+                        {user?.name || "Account"}
+                      </p>
+                      <p className="truncate text-[11px] text-[var(--ink-muted)]">{user?.email}</p>
+                    </div>
+                    <div className="mt-1 space-y-0.5">
+                      <Link
+                        href="/me/registrations"
+                        role="menuitem"
+                        onClick={() => setAccountOpen(false)}
+                        className="flex items-center gap-2 rounded-[12px] px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                      >
+                        <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                        <span>My Tickets</span>
+                      </Link>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={onSignOut}
+                        disabled={signingOut}
+                        className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-xs font-medium text-[var(--status-danger)] transition-colors hover:bg-[var(--status-danger-soft)] disabled:opacity-50"
+                      >
+                        <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                        <span>{signingOut ? "Signing out..." : "Sign out"}</span>
+                      </button>
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
+          </div>
+
+          <main>{children}</main>
+        </div>
+      </div>
     </div>
   );
 }

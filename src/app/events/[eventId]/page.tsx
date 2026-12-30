@@ -3,13 +3,15 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Calendar, Clock, MapPin, Ticket, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calendar, Clock, Group, MapPin, QrCode } from "iconoir-react";
 import { EventStatusBadge } from "@/components/events/event-status-badge";
 import { TimezoneDate } from "@/components/events/timezone-date";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ThemeToggle } from "@/components/theme/theme-provider";
+import { SoundToggle } from "@/components/sound/sound-provider";
 import { ApiError } from "@/lib/api-client";
 import { getEvent, type EventItem } from "@/lib/events-client";
 import { registerForEvent, type RegisterForEventResult } from "@/lib/tickets-client";
@@ -105,35 +107,45 @@ export default function PublicEventDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
+    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+      <header className="glass-surface sticky top-0 z-30 border-b border-[var(--border-hairline)]">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5 sm:px-6">
           <Link
             href="/events"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            All events
+            <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+            <span>All events</span>
           </Link>
-          <div className="flex items-center gap-4 text-sm">
+          <div className="flex items-center gap-2.5 text-xs">
+            <ThemeToggle />
+            <SoundToggle />
             <Link
               href="/me/registrations"
-              className="font-medium text-slate-600 hover:text-slate-900"
+              className="rounded-full px-3 py-1.5 font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
             >
               My Tickets
             </Link>
-            <Link href="/" className="font-semibold text-slate-900">
-              Gather
+            <Link href="/" className="flex items-center gap-2 font-bold text-[var(--ink-primary)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/gather_icon.png"
+                alt="Gather"
+                width={20}
+                height={20}
+                className="h-5 w-5 rounded-[5px] object-cover"
+              />
+              <span className="hidden sm:inline">Gather</span>
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-4xl px-4 py-8 pb-16 sm:px-6">
         {loading ? (
           <div className="space-y-4">
             <Skeleton className="h-10 w-2/3" />
-            <Skeleton className="h-48 w-full rounded-xl" />
+            <Skeleton className="h-48 w-full rounded-[22px]" />
           </div>
         ) : error || !event ? (
           <Alert kind="error">{error ?? "Event not found"}</Alert>
@@ -144,12 +156,12 @@ export default function PublicEventDetailPage() {
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <EventStatusBadge status={event.status} />
                   {event.organization?.name ? (
-                    <span className="text-xs font-medium text-indigo-700">
+                    <span className="text-xs font-semibold text-[var(--accent-ink)]">
                       Hosted by {event.organization.name}
                     </span>
                   ) : null}
                 </div>
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                <h1 className="text-3xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[38px]">
                   {event.title}
                 </h1>
               </div>
@@ -164,11 +176,11 @@ export default function PublicEventDetailPage() {
                 </CardHeader>
                 <CardContent>
                   {event.description ? (
-                    <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                    <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--ink-secondary)]">
                       {event.description}
                     </p>
                   ) : (
-                    <p className="text-sm text-slate-500">No description provided.</p>
+                    <p className="text-sm text-[var(--ink-muted)]">No description provided.</p>
                   )}
                 </CardContent>
               </Card>
@@ -176,61 +188,75 @@ export default function PublicEventDetailPage() {
 
             <div className="space-y-4">
               <Card>
-                <CardContent className="space-y-4">
-                  <div className="space-y-3 text-sm text-slate-700">
+                <CardContent className="space-y-4 pt-6">
+                  <div className="space-y-3.5 text-sm text-[var(--ink-secondary)]">
                     <div className="flex items-start gap-2.5">
                       <Calendar
-                        className="mt-0.5 h-4 w-4 shrink-0 text-slate-400"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+                        strokeWidth={1.8}
                         aria-hidden="true"
                       />
                       <div>
-                        <p className="font-medium text-slate-900">Starts</p>
-                        <TimezoneDate iso={event.startsAt} className="text-slate-600" />
+                        <p className="text-xs font-semibold text-[var(--ink-primary)]">Starts</p>
+                        <TimezoneDate
+                          iso={event.startsAt}
+                          className="text-xs text-[var(--ink-muted)]"
+                        />
                       </div>
                     </div>
 
                     <div className="flex items-start gap-2.5">
                       <Clock
-                        className="mt-0.5 h-4 w-4 shrink-0 text-slate-400"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+                        strokeWidth={1.8}
                         aria-hidden="true"
                       />
                       <div>
-                        <p className="font-medium text-slate-900">Ends</p>
-                        <TimezoneDate iso={event.endsAt} className="text-slate-600" />
+                        <p className="text-xs font-semibold text-[var(--ink-primary)]">Ends</p>
+                        <TimezoneDate
+                          iso={event.endsAt}
+                          className="text-xs text-[var(--ink-muted)]"
+                        />
                       </div>
                     </div>
 
                     {event.venueName || event.venueAddress ? (
                       <div className="flex items-start gap-2.5">
                         <MapPin
-                          className="mt-0.5 h-4 w-4 shrink-0 text-slate-400"
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+                          strokeWidth={1.8}
                           aria-hidden="true"
                         />
                         <div>
-                          <p className="font-medium text-slate-900">{event.venueName ?? "Venue"}</p>
+                          <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                            {event.venueName ?? "Venue"}
+                          </p>
                           {event.venueAddress ? (
-                            <p className="text-slate-600">{event.venueAddress}</p>
+                            <p className="text-xs text-[var(--ink-muted)]">{event.venueAddress}</p>
                           ) : null}
                         </div>
                       </div>
                     ) : null}
 
                     <div className="flex items-start gap-2.5">
-                      <Users
-                        className="mt-0.5 h-4 w-4 shrink-0 text-slate-400"
+                      <Group
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+                        strokeWidth={1.8}
                         aria-hidden="true"
                       />
                       <div>
-                        <p className="font-medium text-slate-900">Capacity</p>
-                        <p className="text-slate-600">
-                          {remaining} of {event.capacity} spots remaining
+                        <p className="text-xs font-semibold text-[var(--ink-primary)]">Capacity</p>
+                        <p className="font-mono text-xs text-[var(--ink-muted)] tabular-nums">
+                          {remaining} / {event.capacity} spots remaining
                         </p>
                       </div>
                     </div>
 
                     {event.registrationOpensAt || event.registrationClosesAt ? (
-                      <div className="border-t border-slate-100 pt-3 text-xs text-slate-600">
-                        <p className="font-medium text-slate-800">Registration window</p>
+                      <div className="border-t border-[var(--border-hairline)] pt-3 text-xs text-[var(--ink-muted)]">
+                        <p className="font-semibold text-[var(--ink-secondary)]">
+                          Registration window
+                        </p>
                         {event.registrationOpensAt ? (
                           <p className="mt-1">
                             Opens: <TimezoneDate iso={event.registrationOpensAt} />
@@ -254,9 +280,13 @@ export default function PublicEventDetailPage() {
                         href={`/me/registrations/${regResult.registration.id}/ticket`}
                         className={buttonClasses("primary", "md", "w-full")}
                       >
-                        <Ticket className="h-4 w-4" aria-hidden="true" />
-                        View QR Ticket
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                        <span>View QR Ticket</span>
+                        <ArrowRight
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
                       </Link>
                     </div>
                   ) : alreadyRegistered ? (
@@ -268,8 +298,8 @@ export default function PublicEventDetailPage() {
                         href="/me/registrations"
                         className={buttonClasses("outline", "md", "w-full")}
                       >
-                        <Ticket className="h-4 w-4" aria-hidden="true" />
-                        View My Registrations
+                        <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                        <span>View My Registrations</span>
                       </Link>
                     </div>
                   ) : (
@@ -279,8 +309,14 @@ export default function PublicEventDetailPage() {
                       disabled={!canRegister}
                       onClick={handleRegister}
                     >
-                      <Ticket className="h-4 w-4" aria-hidden="true" />
-                      {isCancelled ? "Event Cancelled" : isFull ? "Sold Out" : "Register for Event"}
+                      <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                      <span>
+                        {isCancelled
+                          ? "Event Cancelled"
+                          : isFull
+                            ? "Sold Out"
+                            : "Register for Event"}
+                      </span>
                     </Button>
                   )}
 

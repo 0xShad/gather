@@ -2,21 +2,21 @@
 
 import * as React from "react";
 import {
-  AlertTriangle,
   Camera,
-  CameraOff,
-  CheckCircle2,
-  Keyboard,
-  RefreshCw,
-  RotateCcw,
+  CheckCircle,
+  EditPencil,
+  Prohibition,
+  Refresh,
   ShieldAlert,
+  Undo,
+  WarningTriangle,
   WifiOff,
-  XCircle,
-} from "lucide-react";
+  XmarkCircle,
+} from "iconoir-react";
 import { TimezoneDate } from "@/components/events/timezone-date";
+import { useSound } from "@/components/sound/sound-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -50,68 +50,70 @@ const SCANNER_REGION_ID = "gather-qr-reader";
 function getOutcomeBannerStyle(outcome: CheckInScanOutcome): {
   container: string;
   title: string;
-  Icon: React.ComponentType<{ className?: string }>;
+  Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 } {
   switch (outcome) {
     case "ACCEPTED":
       return {
-        container: "border-emerald-700 bg-emerald-600 text-white",
+        container: "border-[var(--status-positive)] bg-[var(--status-positive)] text-white",
         title: "Check-In Accepted",
-        Icon: CheckCircle2,
+        Icon: CheckCircle,
       };
     case "ALREADY_CHECKED_IN":
       return {
-        container: "border-amber-600 bg-amber-400 text-slate-950",
+        container: "border-[var(--status-warning)] bg-[var(--status-warning)] text-slate-950",
         title: "Already Checked In",
-        Icon: AlertTriangle,
+        Icon: WarningTriangle,
       };
     case "REVOKED":
       return {
-        container: "border-red-700 bg-red-600 text-white",
+        container: "border-[var(--status-danger)] bg-[var(--status-danger)] text-white",
         title: "Ticket Revoked",
         Icon: ShieldAlert,
       };
     case "WRONG_EVENT":
       return {
-        container: "border-red-700 bg-red-600 text-white",
+        container: "border-[var(--status-danger)] bg-[var(--status-danger)] text-white",
         title: "Wrong Event",
-        Icon: XCircle,
+        Icon: XmarkCircle,
       };
     case "CANCELED":
       return {
-        container: "border-red-700 bg-red-600 text-white",
+        container: "border-[var(--status-danger)] bg-[var(--status-danger)] text-white",
         title: "Registration / Event Canceled",
-        Icon: XCircle,
+        Icon: XmarkCircle,
       };
     case "NETWORK_ERROR":
       return {
-        container: "border-orange-700 bg-orange-600 text-white",
+        container: "border-[var(--status-warning)] bg-[var(--status-warning)] text-slate-950",
         title: "Network Error",
         Icon: WifiOff,
       };
     case "NOT_AUTHORIZED":
       return {
-        container: "border-red-700 bg-red-600 text-white",
+        container: "border-[var(--status-danger)] bg-[var(--status-danger)] text-white",
         title: "Not Authorized",
         Icon: ShieldAlert,
       };
     case "NOT_ELIGIBLE":
       return {
-        container: "border-red-700 bg-red-600 text-white",
+        container: "border-[var(--status-danger)] bg-[var(--status-danger)] text-white",
         title: "Ticket Not Eligible",
-        Icon: XCircle,
+        Icon: XmarkCircle,
       };
     case "INVALID":
     default:
       return {
-        container: "border-red-700 bg-red-600 text-white",
+        container: "border-[var(--status-danger)] bg-[var(--status-danger)] text-white",
         title: "Invalid Ticket",
-        Icon: XCircle,
+        Icon: XmarkCircle,
       };
   }
 }
 
 export function QrScanner({ eventId }: QrScannerProps) {
+  const { playCue } = useSound();
+
   const [cameraActive, setCameraActive] = React.useState(false);
   const [cameraStarting, setCameraStarting] = React.useState(false);
   const [cameraError, setCameraError] = React.useState<string | null>(null);
@@ -126,7 +128,6 @@ export function QrScanner({ eventId }: QrScannerProps) {
   const [recentLoading, setRecentLoading] = React.useState(true);
   const [recentError, setRecentError] = React.useState<string | null>(null);
 
-  // Refs prevent duplicate rapid-fire check-in requests from the camera loop.
   const inFlightRef = React.useRef(false);
   const lockedRef = React.useRef(false);
   const scannerRef = React.useRef<{
@@ -205,6 +206,7 @@ export function QrScanner({ eventId }: QrScannerProps) {
           scannerDeviceId: source === "camera" ? "web-camera" : "web-manual",
         });
 
+        playCue("success");
         setBanner({
           outcome: "ACCEPTED",
           attendeeName: result.attendee.name,
@@ -230,6 +232,7 @@ export function QrScanner({ eventId }: QrScannerProps) {
           ...prev.filter((item) => item.id !== newRecent.id).slice(0, 14),
         ]);
       } catch (err: unknown) {
+        playCue("error");
         const classified = classifyCheckInError(err);
         setBanner({
           outcome: classified.outcome,
@@ -244,7 +247,7 @@ export function QrScanner({ eventId }: QrScannerProps) {
         setInFlight(false);
       }
     },
-    [eventId]
+    [eventId, playCue]
   );
 
   async function startCamera() {
@@ -308,15 +311,22 @@ export function QrScanner({ eventId }: QrScannerProps) {
   const bannerStyle = banner ? getOutcomeBannerStyle(banner.outcome) : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {banner && bannerStyle ? (
         <div
           role={banner.outcome === "ACCEPTED" ? "status" : "alert"}
           aria-live="assertive"
-          className={cn("rounded-2xl border-2 p-5 shadow-md", bannerStyle.container)}
+          className={cn(
+            "rounded-[22px] border-2 p-5 shadow-[var(--shadow-card)]",
+            bannerStyle.container
+          )}
         >
           <div className="flex items-start gap-3">
-            <bannerStyle.Icon className="mt-0.5 h-7 w-7 shrink-0" aria-hidden="true" />
+            <bannerStyle.Icon
+              className="mt-0.5 h-7 w-7 shrink-0"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-lg font-bold tracking-tight">{bannerStyle.title}</p>
               {banner.outcome === "ACCEPTED" ? (
@@ -346,8 +356,8 @@ export function QrScanner({ eventId }: QrScannerProps) {
               onClick={handleScanNext}
               className="min-h-12 flex-1 bg-white font-semibold text-slate-900 hover:bg-slate-100"
             >
-              <RotateCcw className="h-5 w-5" aria-hidden="true" />
-              Scan Next Ticket
+              <Undo className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Scan Next Ticket</span>
             </Button>
 
             {banner.outcome === "NETWORK_ERROR" && lastTokenForRetry ? (
@@ -358,149 +368,165 @@ export function QrScanner({ eventId }: QrScannerProps) {
                 onClick={handleRetryLastScan}
                 className="min-h-12 border-white/60 bg-white/10 text-white hover:bg-white/20"
               >
-                <RefreshCw className="h-5 w-5" aria-hidden="true" />
-                Retry Last Scan
+                <Refresh className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>Retry Last Scan</span>
               </Button>
             ) : null}
           </div>
         </div>
       ) : null}
 
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Camera className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-            Camera QR Scanner
-          </CardTitle>
+      <section className="space-y-4 rounded-[22px] bg-[var(--surface-subtle)] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
+            <Camera
+              className="h-5 w-5 shrink-0 text-[var(--accent-ink)]"
+              strokeWidth={1.8}
+              aria-hidden="true"
+            />
+            <span>Camera QR Scanner</span>
+          </h2>
           {cameraActive ? (
             <Button variant="outline" size="md" onClick={() => void stopCamera()}>
-              <CameraOff className="h-4 w-4" aria-hidden="true" />
-              Stop Camera
+              <Prohibition className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              <span>Stop Camera</span>
             </Button>
           ) : (
             <Button size="md" loading={cameraStarting} onClick={() => void startCamera()}>
-              <Camera className="h-4 w-4" aria-hidden="true" />
-              Start Camera Scanner
+              <Camera className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              <span>Start Camera Scanner</span>
             </Button>
           )}
-        </CardHeader>
+        </div>
 
-        <CardContent className="space-y-4">
-          {cameraError ? <Alert kind="error">{cameraError}</Alert> : null}
+        {cameraError ? <Alert kind="error">{cameraError}</Alert> : null}
 
-          <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-950">
-            <div
-              id={SCANNER_REGION_ID}
-              className={cn("min-h-64 w-full", !cameraActive && "flex items-center justify-center")}
-            >
-              {!cameraActive ? (
-                <div className="p-8 text-center text-sm text-slate-300">
-                  <Camera className="mx-auto mb-2 h-8 w-8 text-slate-400" aria-hidden="true" />
-                  <p className="font-medium text-white">Camera is paused</p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Tap &ldquo;Start Camera Scanner&rdquo; and allow camera access to scan attendee
-                    QR codes.
-                  </p>
-                </div>
-              ) : null}
-            </div>
-
-            {lockedForNext && cameraActive ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/75 p-4 text-center text-white backdrop-blur-[1px]">
-                <p className="text-sm font-medium">
-                  {inFlight ? "Verifying ticket…" : "Scanner paused after scan"}
+        <div className="relative overflow-hidden rounded-[18px] border border-[var(--border-hairline)] bg-[#0b0c0e]">
+          <div
+            id={SCANNER_REGION_ID}
+            className={cn("min-h-64 w-full", !cameraActive && "flex items-center justify-center")}
+          >
+            {!cameraActive ? (
+              <div className="p-8 text-center text-sm text-slate-300">
+                <Camera
+                  className="mx-auto mb-2 h-8 w-8 text-slate-400"
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+                <p className="font-semibold text-white">Camera is paused</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Tap &ldquo;Start Camera Scanner&rdquo; and allow camera access to scan attendee QR
+                  codes.
                 </p>
-                {!inFlight ? (
-                  <Button
-                    size="lg"
-                    variant="secondary"
-                    onClick={handleScanNext}
-                    className="mt-3 min-h-12 bg-white text-slate-900 hover:bg-slate-100"
-                  >
-                    Scan Next Ticket
-                  </Button>
-                ) : null}
               </div>
             ) : null}
           </div>
-        </CardContent>
-      </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Keyboard className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-            Manual Token Check-In
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleManualSubmit} className="space-y-3">
-            <div>
-              <Label htmlFor="manual-ticket-token">Ticket Token</Label>
-              <Input
-                id="manual-ticket-token"
-                name="token"
-                type="text"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder="Paste or type ticket token…"
-                value={manualToken}
-                onChange={(e) => setManualToken(e.target.value)}
-                disabled={inFlight}
-                className="mt-1.5 h-12 text-base"
-              />
+          {lockedForNext && cameraActive ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 p-4 text-center text-white backdrop-blur-xs">
+              <p className="text-sm font-semibold">
+                {inFlight ? "Verifying ticket..." : "Scanner paused after scan"}
+              </p>
+              {!inFlight ? (
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  onClick={handleScanNext}
+                  className="mt-3 min-h-12 bg-white text-slate-900 hover:bg-slate-100"
+                >
+                  Scan Next Ticket
+                </Button>
+              ) : null}
             </div>
-            <Button
-              type="submit"
-              size="lg"
-              loading={inFlight}
-              disabled={!manualToken.trim() || inFlight}
-              className="min-h-12 w-full text-base font-semibold"
-            >
-              Check In
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+          ) : null}
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3">
-          <CardTitle className="text-lg">Recent Scans</CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => loadRecent()} disabled={recentLoading}>
-            <RefreshCw
-              className={cn("h-4 w-4", recentLoading && "animate-spin")}
+      <section className="space-y-4 rounded-[22px] bg-[var(--surface-subtle)] p-5">
+        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
+          <EditPencil
+            className="h-5 w-5 shrink-0 text-[var(--accent-ink)]"
+            strokeWidth={1.8}
+            aria-hidden="true"
+          />
+          <span>Manual Token Check-In</span>
+        </h2>
+
+        <form onSubmit={handleManualSubmit} className="space-y-3">
+          <div>
+            <Label htmlFor="manual-ticket-token">Ticket Token</Label>
+            <Input
+              id="manual-ticket-token"
+              name="token"
+              type="text"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="Paste or type ticket token..."
+              value={manualToken}
+              onChange={(e) => setManualToken(e.target.value)}
+              disabled={inFlight}
+              className="h-12 bg-[var(--surface-elevated)] font-mono text-sm"
+            />
+          </div>
+          <Button
+            type="submit"
+            size="lg"
+            loading={inFlight}
+            disabled={!manualToken.trim() || inFlight}
+            className="min-h-12 w-full text-sm font-semibold"
+          >
+            Check In
+          </Button>
+        </form>
+      </section>
+
+      <section className="space-y-4 rounded-[22px] bg-[var(--surface-subtle)] p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
+            Recent Scans
+          </h2>
+          <Button variant="outline" size="sm" onClick={() => loadRecent()} disabled={recentLoading}>
+            <Refresh
+              className={cn("h-4 w-4 shrink-0", recentLoading && "animate-spin")}
+              strokeWidth={1.8}
               aria-hidden="true"
             />
-            Refresh
+            <span>Refresh</span>
           </Button>
-        </CardHeader>
-        <CardContent>
-          {recentError ? <Alert kind="error">{recentError}</Alert> : null}
+        </div>
 
-          {!recentLoading && recentScans.length === 0 ? (
-            <p className="text-sm text-slate-500">No check-ins recorded yet for this event.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {recentScans.map((scan) => (
-                <li
-                  key={scan.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-                >
-                  <div>
-                    <p className="font-medium text-slate-900">{scan.attendee.name}</p>
-                    <p className="text-xs text-slate-500">
-                      Checked in by {scan.checkedInBy.name}
-                      {scan.scannerDeviceId ? ` · ${scan.scannerDeviceId}` : ""}
-                    </p>
-                  </div>
-                  <TimezoneDate iso={scan.checkedInAt} className="text-xs text-slate-600" />
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+        {recentError ? <Alert kind="error">{recentError}</Alert> : null}
+
+        {!recentLoading && recentScans.length === 0 ? (
+          <p className="text-xs text-[var(--ink-muted)]">
+            No check-ins recorded yet for this event.
+          </p>
+        ) : (
+          <ul className="divide-y divide-[var(--border-hairline)] rounded-[18px] bg-[var(--surface-elevated)] px-4">
+            {recentScans.map((scan) => (
+              <li
+                key={scan.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+              >
+                <div>
+                  <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                    {scan.attendee.name}
+                  </p>
+                  <p className="text-[11px] text-[var(--ink-muted)]">
+                    Checked in by {scan.checkedInBy.name}
+                    {scan.scannerDeviceId ? ` · ${scan.scannerDeviceId}` : ""}
+                  </p>
+                </div>
+                <TimezoneDate
+                  iso={scan.checkedInAt}
+                  className="text-[11px] text-[var(--ink-muted)]"
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
