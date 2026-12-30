@@ -95,7 +95,17 @@ describe("organizations route handlers", () => {
     expect(resConflict.status).toBe(409);
   });
 
-  it("GET /api/v1/organizations returns 401 when unauthenticated and 500 safely on unexpected error", async () => {
+  it("GET /api/v1/organizations parses pagination params and handles auth/unexpected errors", async () => {
+    mockService.listUserOrganizations.mockResolvedValue({ items: [], nextCursor: null });
+    const okRes = await getOrgs(
+      new Request(`http://localhost/api/v1/organizations?cursor=${ORG_ID}&limit=10`)
+    );
+    expect(okRes.status).toBe(200);
+    expect(mockService.listUserOrganizations).toHaveBeenCalledWith("user-1", {
+      cursor: ORG_ID,
+      limit: 10,
+    });
+
     mockRequireAuth.mockRejectedValue(new UnauthorizedError());
     const unauth = await getOrgs(new Request("http://localhost/api/v1/organizations"));
     expect(unauth.status).toBe(401);

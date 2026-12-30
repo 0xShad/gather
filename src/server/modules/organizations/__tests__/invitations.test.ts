@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ForbiddenError, InvitationExpiredError, InvitationInvalidError } from "../errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  InvitationExpiredError,
+  InvitationInvalidError,
+} from "../errors";
 import {
   acceptInvitation,
   generateInvitationToken,
@@ -10,6 +15,7 @@ import {
 const mockSendEmail = vi.fn();
 const mockOrgFindUnique = vi.fn();
 const mockMemberFindUnique = vi.fn();
+const mockInviteDeleteMany = vi.fn();
 const mockInviteCreate = vi.fn();
 const mockInviteFindUnique = vi.fn();
 const mockTransaction = vi.fn();
@@ -56,10 +62,12 @@ describe("inviteMember", () => {
     mockSendEmail.mockReset();
     mockOrgFindUnique.mockReset();
     mockMemberFindUnique.mockReset();
+    mockInviteDeleteMany.mockReset();
     mockInviteCreate.mockReset();
+    mockTransaction.mockReset();
   });
 
-  it("hashes the token, sets a 72h expiry, sends email, and omits raw token from return value", async () => {
+  it("dedupes prior pending invites, hashes token, sets 72h expiry, sends email, and omits raw token", async () => {
     mockMemberFindUnique.mockResolvedValue({
       organizationId: "org-1",
       userId: "user-1",
@@ -67,15 +75,32 @@ describe("inviteMember", () => {
       status: "ACTIVE",
     });
     mockOrgFindUnique.mockResolvedValue({ name: "Gather Conf" });
+    mockInviteDeleteMany.mockResolvedValue({ count: 1 });
     mockInviteCreate.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
       id: "inv-1",
       ...data,
     }));
+    mockTransaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({
+        organizationInvitation: {
+          deleteMany: (...args: unknown[]) => mockInviteDeleteMany(...args),
+          create: (...args: unknown[]) => mockInviteCreate(...args),
+        },
+      })
+    );
 
     const before = Date.now();
     const result = await inviteMember("user-1", "org-1", {
       email: "  Alice@Example.com ",
       role: "ORGANIZER",
+    });
+
+    expect(mockInviteDeleteMany).toHaveBeenCalledWith({
+      where: {
+        organizationId: "org-1",
+        email: "alice@example.com",
+        acceptedAt: null,
+      },
     });
 
     expect(result).toEqual({
@@ -135,16 +160,81 @@ describe("acceptInvitation", () => {
     );
   });
 
-  it("rejects invitations when authenticated email does not match", async () => {
+  it("rejects invitations with generic message when authenticated email does not match", async () => {
     mockInviteFindUnique.mockResolvedValue({
       id: "inv-1",
       acceptedAt: null,
       expiresAt: new Date(Date.now() + 60_000),
       email: "alice@example.com",
     });
-    await expect(acceptInvitation("u1", "bob@example.com", "valid-token")).rejects.toBeInstanceOf(
-      ForbiddenError
+    await expect(acceptInvitation("u1", "bob@example.com", "valid-token")).rejects.toMatchObject({
+      name: ForbiddenError.name,
+      message: "You are not authorized to accept this invitation.",
+    });
+  });
+
+  it("throws ConflictError without consuming invitation if user is already an ACTIVE member", async () => {
+    mockInviteFindUnique.mockResolvedValue({
+      id: "inv-1",
+      organizationId: "org-1",
+      role: "ORGANIZER",
+      acceptedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      email: "alice@example.com",
+    });
+
+    const updateMany = vi.fn();
+    mockTransaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({
+        organizationInvitation: { updateMany },
+        organizationMember: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: "mem-1",
+            organizationId: "org-1",
+            userId: "u1",
+            role: "ADMIN",
+            status: "ACTIVE",
+          }),
+        },
+      })
     );
+
+    await expect(acceptInvitation("u1", "alice@example.com", "valid-token")).rejects.toBeInstanceOf(
+      ConflictError
+    );
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it("throws ConflictError without consuming invitation if user is a SUSPENDED member", async () => {
+    mockInviteFindUnique.mockResolvedValue({
+      id: "inv-1",
+      organizationId: "org-1",
+      role: "ORGANIZER",
+      acceptedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      email: "alice@example.com",
+    });
+
+    const updateMany = vi.fn();
+    mockTransaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({
+        organizationInvitation: { updateMany },
+        organizationMember: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: "mem-1",
+            organizationId: "org-1",
+            userId: "u1",
+            role: "ORGANIZER",
+            status: "SUSPENDED",
+          }),
+        },
+      })
+    );
+
+    await expect(acceptInvitation("u1", "alice@example.com", "valid-token")).rejects.toBeInstanceOf(
+      ConflictError
+    );
+    expect(updateMany).not.toHaveBeenCalled();
   });
 
   it("accepts valid invitation case-insensitively and activates membership", async () => {
