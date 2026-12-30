@@ -11,22 +11,25 @@ Using **1 PR per completed task/slice** is an industry-standard best practice—
 - **Ideal PR size:** ~150–500 lines, independently testable, passes CI (`lint`, `typecheck`, `test`, `build`).
 
 ## Branch Naming Convention
-- `feat/phase<N>-<short-slug>` — New feature slice (e.g., `feat/phase1-better-auth`)
-- `fix/<short-slug>` — Bug fix
-- `test/phase<N>-<short-slug>` — Test coverage / concurrency / E2E tests
+- `feat/<domain>-<short-slug>` — New feature slice (e.g., `feat/orgs-rbac-api`, `feat/events-lifecycle`)
+- `fix/<domain>-<short-slug>` — Bug fix
+- `test/<domain>-<short-slug>` — Test coverage / concurrency / E2E tests
 - `chore/<short-slug>` — Tooling, CI, docs, refactoring
 
-## Commit Message Convention (Conventional Commits)
-Agents MUST commit each logical chunk as soon as it is complete and verified using **Conventional Commits**:
-- `feat(<scope>): <summary>` — New feature or capability (e.g., `feat(events): add draft event create and publish endpoints`)
-- `fix(<scope>): <summary>` — Bug fix (e.g., `fix(check-in): handle unique constraint conflict idempotently`)
-- `test(<scope>): <summary>` — Adding or updating tests
-- `refactor(<scope>): <summary>` — Code restructure with no behavior change
-- `docs(<scope>): <summary>` — Documentation or ADR updates
-- `ci(<scope>): <summary>` — GitHub Actions / build pipeline changes
-- `chore(<scope>): <summary>` — Tooling, dependencies, config, scaffolding
+## Commit Message Convention (Conventional Commits — Granular Chunks)
+Agents MUST commit each small, logical chunk as soon as it is complete using **specific domain scopes** (NEVER generic `phase1`, `phase2`, etc.):
+- `feat(<domain>): <specific summary>` (e.g., `feat(orgs): add organization CRUD and owner transaction`, `feat(invitations): add SHA-256 expiring invite links`)
+- `fix(<domain>): <specific summary>` (e.g., `fix(check-in): handle unique constraint conflict idempotently`)
+- `test(<domain>): <specific summary>` (e.g., `test(rbac): add cross-tenant isolation integration tests`)
+- `refactor(<domain>): <specific summary>`
+- `docs(<scope>): <specific summary>`
+- `ci(<scope>): <specific summary>`
+- `chore(<scope>): <specific summary>`
 
-Keep commits focused, atomic, and green (never commit broken builds or secrets).
+Aim for multiple clean, atomic commits per PR (e.g., adapters → domain service → route handlers → UI components → unit/integration tests) instead of one pile of changes.
+
+## PR Merge Strategy
+- Merge approved PRs into `main` using **merge commit (`--merge`)** or **rebase merge (`--rebase`)** — **NOT squash-merge** — so every granular Conventional Commit is preserved in `main` and counts toward commit history.
 
 ## Multi-Agent PR Flow in T3 Code
 1. **`main` stays protected and always green.** Never push unreviewed feature work directly to `main`.

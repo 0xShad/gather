@@ -46,8 +46,8 @@ Source of truth documentation lives in `docs/`:
 - **Model Fallback Rule:** If `claude-sonnet-5-5` hits quota/rate limits, automatically fall back to `gemini-4-hydrogen` with `thought_level: "low"` (small effort) for that role.
 - **Branch, Commit & PR Rule (`docs/agents/GIT_WORKFLOW.md`):**
   - Never commit feature work directly to `main` after Phase 0.
-  - Commit every logical completed chunk using **Conventional Commits** (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`, `ci:`)—e.g., `feat(auth): mount Better Auth with Prisma adapter`.
-  - Each completed vertical slice / task runs in an isolated Git worktree (`isolation: "worktree"`) on a named branch (`feat/phase<N>-<slug>`, `fix/<slug>`, `test/<slug>`, `chore/<slug>`), passes all local checks + Reviewer audit, and opens a GitHub PR using `.github/PULL_REQUEST_TEMPLATE.md` for user review and squash-merge.
+  - Commit every small, logical completed chunk using **Conventional Commits with specific domain scopes** (`feat(orgs): ...`, `feat(events): ...`, `feat(tickets): ...`, `fix(check-in): ...`, `test(rbac): ...`) — NEVER use generic `phaseN` scopes. Aim for granular, atomic commits (schema/types, domain service, route handlers, UI components, tests) rather than one giant commit.
+  - Each completed vertical slice / task runs in an isolated Git worktree (`isolation: "worktree"`) on a named branch (`feat/<domain>-<slug>`, `fix/<slug>`, `test/<slug>`, `chore/<slug>`), passes all local checks + Reviewer audit, and opens a GitHub PR using `.github/PULL_REQUEST_TEMPLATE.md` merged with **merge/rebase** (NOT squash) so every granular commit is preserved on `main`.
 - **Phase Checkpoints:** Never start the next roadmap phase without user approval.
 
 ## 4. Verification Standard (Required Before Reporting Done)
