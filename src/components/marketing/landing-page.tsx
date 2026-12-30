@@ -205,10 +205,12 @@ export function LandingPage({ initialEvents }: LandingPageProps) {
           </motion.div>
         </section>
 
-        <div className="mx-auto w-full max-w-5xl px-4 sm:px-6">
-          {/* Authentic Product Mockup Showcase (MacBook -> iPhone Slider) */}
+        {/* Authentic Product Mockup Showcase (Full-Width MacBook -> iPhone Slider) */}
+        <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-8">
           <MockupShowcase />
+        </div>
 
+        <div className="mx-auto w-full max-w-5xl px-4 sm:px-6">
           {/* Asymmetric Features Bento Grid */}
           <section id="features" className="scroll-mt-28 py-8 pb-16" aria-label="Platform features">
             <div className="mb-6 max-w-2xl">
