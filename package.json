@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --turbopack",
+    "dev:webpack": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
@@ -27,7 +28,6 @@
     "cuelume": "^0.2.10",
     "html5-qrcode": "^2.3.9",
     "iconoir-react": "^7.12.2",
-    "lucide-react": "^0.487.0",
     "motion": "^15.0.3",
     "next": "^15.3.0",
     "qrcode": "^1.5.4",
