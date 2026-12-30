@@ -6,15 +6,21 @@ import { getEnv } from "@/server/env";
 function createAuthInstance() {
   const env = getEnv();
   const isProduction = env.NODE_ENV === "production";
+  const baseURL = env.BETTER_AUTH_URL ?? env.NEXT_PUBLIC_APP_URL;
+  const trustedOrigins = Array.from(
+    new Set([env.NEXT_PUBLIC_APP_URL, env.BETTER_AUTH_URL].filter((v): v is string => Boolean(v)))
+  );
 
   return betterAuth({
     database: prismaAdapter(prisma, {
       provider: "postgresql",
     }),
     secret: env.BETTER_AUTH_SECRET,
-    baseURL: env.BETTER_AUTH_URL ?? env.NEXT_PUBLIC_APP_URL,
+    baseURL,
+    trustedOrigins,
     emailAndPassword: {
       enabled: true,
+      minPasswordLength: 8,
     },
     advanced: {
       useSecureCookies: isProduction,

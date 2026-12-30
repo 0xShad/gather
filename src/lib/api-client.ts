@@ -135,7 +135,10 @@ export const signUpEmail = (input: { name: string; email: string; password: stri
 export const signInEmail = (input: { email: string; password: string }) =>
   request<unknown>("/api/auth/sign-in/email", { method: "POST", body: input });
 export const signOut = () => request<unknown>("/api/auth/sign-out", { method: "POST", body: {} });
-export const getMe = (signal?: AbortSignal) => request<User>("/api/v1/me", { signal });
+export const getMe = (signal?: AbortSignal) =>
+  request<User | { user: User }>("/api/v1/me", { signal }).then((r) =>
+    r && typeof r === "object" && "user" in r ? r.user : r
+  );
 
 // ---- Organizations ----
 export const listOrganizations = (signal?: AbortSignal) =>

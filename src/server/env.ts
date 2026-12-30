@@ -47,6 +47,7 @@ export const envSchema = z
       "DATABASE_URL",
       "DIRECT_URL",
       "BETTER_AUTH_SECRET",
+      "BETTER_AUTH_URL",
       "TICKET_ENCRYPTION_KEY",
     ] as const;
 
@@ -57,6 +58,21 @@ export const envSchema = z
           path: [key],
           message: `${key} is required when NODE_ENV is "production".`,
         });
+      }
+    }
+
+    if (data.BETTER_AUTH_URL) {
+      try {
+        const hostname = new URL(data.BETTER_AUTH_URL).hostname.toLowerCase();
+        if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["BETTER_AUTH_URL"],
+            message: "BETTER_AUTH_URL cannot point to localhost in production.",
+          });
+        }
+      } catch {
+        // URL format is already validated by the field schema.
       }
     }
   });

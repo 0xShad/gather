@@ -39,6 +39,7 @@ describe("env validation", () => {
       DATABASE_URL: "https://db.example.com/gather",
       DIRECT_URL: "https://direct.example.com/gather",
       BETTER_AUTH_SECRET: "s".repeat(32),
+      BETTER_AUTH_URL: "https://gather.example.com",
       TICKET_ENCRYPTION_KEY: "b".repeat(64),
     };
 
@@ -46,6 +47,7 @@ describe("env validation", () => {
       "DATABASE_URL",
       "DIRECT_URL",
       "BETTER_AUTH_SECRET",
+      "BETTER_AUTH_URL",
       "TICKET_ENCRYPTION_KEY",
     ] as const) {
       const candidate = { ...baseProdEnv };
@@ -55,6 +57,19 @@ describe("env validation", () => {
 
     const valid = parseEnv(baseProdEnv);
     expect(valid.NODE_ENV).toBe("production");
+  });
+
+  it("rejects localhost BETTER_AUTH_URL in production", () => {
+    expect(() =>
+      parseEnv({
+        NODE_ENV: "production",
+        DATABASE_URL: "https://db.example.com/gather",
+        DIRECT_URL: "https://direct.example.com/gather",
+        BETTER_AUTH_SECRET: "s".repeat(32),
+        BETTER_AUTH_URL: "http://localhost:3000",
+        TICKET_ENCRYPTION_KEY: "b".repeat(64),
+      })
+    ).toThrow(/BETTER_AUTH_URL/);
   });
 });
 
