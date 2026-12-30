@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "@prisma/client";
+import { getEmailProvider } from "@/server/adapters/email";
 import { prisma } from "@/server/db/prisma";
 import { safeRecordAuditLog } from "@/server/modules/audit/service";
 import { encryptTicketToken, hashTicketToken } from "@/server/modules/tickets/crypto";
@@ -33,6 +34,12 @@ vi.mock("@/server/env", () => ({
   }),
 }));
 
+vi.mock("@/server/adapters/email", () => ({
+  getEmailProvider: vi.fn().mockReturnValue({
+    send: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
+
 vi.mock("@/server/modules/audit/service", () => ({
   safeRecordAuditLog: vi.fn().mockResolvedValue(null),
 }));
@@ -56,6 +63,9 @@ vi.mock("@/server/db/prisma", () => {
 
   return {
     prisma: {
+      user: {
+        findUnique: vi.fn(),
+      },
       organizationMember: {
         findUnique: vi.fn(),
       },
@@ -249,6 +259,60 @@ describe("registrations and tickets services", () => {
       await expect(registerForEvent(USER_ID, EVENT_ID)).rejects.toBeInstanceOf(
         RegistrationNotFoundError
       );
+    });
+
+    it("dispatches confirmation email without leaking qrToken and never fails registration if email throws", async () => {
+      const tx = getMockTx();
+      const registeredAt = new Date("2027-05-01T10:00:00.000Z");
+      const issuedAt = new Date("2027-05-01T10:00:00.000Z");
+      const startsAt = new Date("2027-06-15T16:00:00.000Z");
+      let capturedEncryptedToken = "";
+
+      tx.$queryRaw.mockResolvedValueOnce([
+        makeLockedEvent({
+          title: "Gather Launch Night",
+          venueName: "Main Hall",
+          venueAddress: "100 Market St",
+          startsAt,
+        }),
+      ]);
+      tx.registration.findUnique.mockResolvedValueOnce(null);
+      tx.registration.count.mockResolvedValueOnce(0);
+      tx.registration.create.mockResolvedValueOnce({
+        id: REG_ID,
+        eventId: EVENT_ID,
+        status: "REGISTERED",
+        registeredAt,
+      });
+      tx.ticket.create.mockImplementationOnce(async ({ data }) => {
+        capturedEncryptedToken = data.encryptedToken;
+        return {
+          id: TICKET_ID,
+          status: "ACTIVE",
+          issuedAt,
+        };
+      });
+
+      vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
+        email: "attendee@example.com",
+        name: "Ada Lovelace",
+      } as never);
+
+      const sendMock = vi.fn().mockRejectedValueOnce(new Error("Resend 503"));
+      vi.mocked(getEmailProvider).mockReturnValueOnce({ send: sendMock });
+
+      const result = await registerForEvent(USER_ID, EVENT_ID);
+
+      expect(result.registration.id).toBe(REG_ID);
+      expect(sendMock).toHaveBeenCalledTimes(1);
+      const emailPayload = sendMock.mock.calls[0]?.[0];
+      expect(emailPayload.to).toBe("attendee@example.com");
+      expect(emailPayload.subject).toContain("Gather Launch Night");
+      expect(emailPayload.text).toContain(`/me/registrations/${REG_ID}/ticket`);
+      expect(emailPayload.text).toContain("Main Hall, 100 Market St");
+      expect(emailPayload.html).toContain(`/me/registrations/${REG_ID}/ticket`);
+      expect(emailPayload.text).not.toContain(capturedEncryptedToken);
+      expect(emailPayload.html).not.toContain(capturedEncryptedToken);
     });
   });
 

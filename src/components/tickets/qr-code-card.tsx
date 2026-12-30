@@ -65,14 +65,14 @@ export function QrCodeCard({ ticket }: { ticket: OwnerTicket }) {
   const isActive = ticket.status === "ACTIVE" && ticket.qrToken !== null;
 
   return (
-    <div className="overflow-hidden rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-elevated)] shadow-[var(--shadow-card)]">
-      <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-6 py-5">
+    <div className="overflow-hidden rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-elevated)] shadow-[var(--shadow-card)] print:rounded-none print:border-neutral-300 print:bg-white print:text-black print:shadow-none">
+      <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-6 py-5 print:border-neutral-300 print:bg-white">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] font-semibold tracking-[0.08em] text-[var(--accent-ink)] uppercase">
+            <p className="text-[10px] font-semibold tracking-[0.08em] text-[var(--accent-ink)] uppercase print:text-neutral-700">
               Editorial Event Pass
             </p>
-            <h2 className="mt-1 text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+            <h2 className="mt-1 text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] print:text-black">
               {ticket.event.title}
             </h2>
           </div>
@@ -82,7 +82,7 @@ export function QrCodeCard({ ticket }: { ticket: OwnerTicket }) {
 
       <div className="space-y-6 p-6">
         {isActive ? (
-          <div className="flex flex-col items-center justify-center rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-6">
+          <div className="flex flex-col items-center justify-center rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-6 print:border-neutral-300 print:bg-white">
             {qrError ? (
               <Alert kind="error">{qrError}</Alert>
             ) : qrDataUrl ? (
@@ -93,12 +93,12 @@ export function QrCodeCard({ ticket }: { ticket: OwnerTicket }) {
                   alt={`QR code for ${ticket.event.title}`}
                   width={280}
                   height={280}
-                  className="h-64 w-64 rounded-[18px] bg-white p-3 shadow-xs sm:h-72 sm:w-72"
+                  className="h-64 w-64 rounded-[18px] bg-white p-3 shadow-xs sm:h-72 sm:w-72 print:shadow-none"
                 />
-                <p className="mt-3 text-center text-xs font-medium text-[var(--ink-muted)]">
+                <p className="mt-3 text-center text-xs font-medium text-[var(--ink-muted)] print:text-neutral-700">
                   Present this QR code to event staff at check-in.
                 </p>
-                <p className="mt-1 font-mono text-[11px] text-[var(--ink-tertiary)] tabular-nums">
+                <p className="mt-1 font-mono text-[11px] text-[var(--ink-tertiary)] tabular-nums print:text-neutral-600">
                   PASS #{ticket.id.slice(0, 8).toUpperCase()}
                 </p>
               </>
@@ -138,16 +138,18 @@ export function QrCodeCard({ ticket }: { ticket: OwnerTicket }) {
           </div>
         )}
 
-        <div className="space-y-3 border-t border-[var(--border-hairline)] pt-4 text-sm text-[var(--ink-secondary)]">
+        <div className="space-y-3 border-t border-[var(--border-hairline)] pt-4 text-sm text-[var(--ink-secondary)] print:border-neutral-300 print:text-black">
           <div className="flex items-start gap-2.5">
             <Calendar
-              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)] print:text-neutral-700"
               strokeWidth={1.8}
               aria-hidden="true"
             />
             <div>
-              <p className="text-xs font-semibold text-[var(--ink-primary)]">Event Time</p>
-              <p className="text-xs text-[var(--ink-muted)]">
+              <p className="text-xs font-semibold text-[var(--ink-primary)] print:text-black">
+                Event Time
+              </p>
+              <p className="text-xs text-[var(--ink-muted)] print:text-neutral-700">
                 <TimezoneDate iso={ticket.event.startsAt} /> –{" "}
                 <TimezoneDate iso={ticket.event.endsAt} />
               </p>
@@ -156,29 +158,33 @@ export function QrCodeCard({ ticket }: { ticket: OwnerTicket }) {
 
           <div className="flex items-start gap-2.5">
             <MapPin
-              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)] print:text-neutral-700"
               strokeWidth={1.8}
               aria-hidden="true"
             />
             <div>
-              <p className="text-xs font-semibold text-[var(--ink-primary)]">
+              <p className="text-xs font-semibold text-[var(--ink-primary)] print:text-black">
                 {ticket.event.venueName}
               </p>
               {ticket.event.venueAddress ? (
-                <p className="text-xs text-[var(--ink-muted)]">{ticket.event.venueAddress}</p>
+                <p className="text-xs text-[var(--ink-muted)] print:text-neutral-700">
+                  {ticket.event.venueAddress}
+                </p>
               ) : null}
             </div>
           </div>
 
           <div className="flex items-start gap-2.5">
             <QrCode
-              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)] print:text-neutral-700"
               strokeWidth={1.8}
               aria-hidden="true"
             />
             <div>
-              <p className="text-xs font-semibold text-[var(--ink-primary)]">Issued</p>
-              <p className="font-mono text-xs text-[var(--ink-muted)] tabular-nums">
+              <p className="text-xs font-semibold text-[var(--ink-primary)] print:text-black">
+                Issued
+              </p>
+              <p className="font-mono text-xs text-[var(--ink-muted)] tabular-nums print:text-neutral-700">
                 <TimezoneDate iso={ticket.issuedAt} />
               </p>
             </div>

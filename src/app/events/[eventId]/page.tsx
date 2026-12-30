@@ -3,17 +3,29 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Calendar, Clock, Group, MapPin, QrCode } from "iconoir-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  CalendarPlus,
+  Clock,
+  Copy,
+  Group,
+  MapPin,
+  QrCode,
+} from "iconoir-react";
 import { EventStatusBadge } from "@/components/events/event-status-badge";
 import { TimezoneDate } from "@/components/events/timezone-date";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { SoundToggle } from "@/components/sound/sound-provider";
 import { ApiError } from "@/lib/api-client";
 import { getEvent, type EventItem } from "@/lib/events-client";
+import { downloadEventIcs } from "@/lib/ics";
 import { registerForEvent, type RegisterForEventResult } from "@/lib/tickets-client";
 
 export default function PublicEventDetailPage() {
@@ -27,6 +39,7 @@ export default function PublicEventDetailPage() {
   const [regResult, setRegResult] = React.useState<RegisterForEventResult | null>(null);
   const [alreadyRegistered, setAlreadyRegistered] = React.useState(false);
   const [regError, setRegError] = React.useState<string | null>(null);
+  const [toast, setToast] = React.useState<ToastMessage | null>(null);
 
   React.useEffect(() => {
     const ctrl = new AbortController();
@@ -103,6 +116,38 @@ export default function PublicEventDetailPage() {
       }
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function handleAddToCalendar() {
+    if (!event) return;
+    downloadEventIcs({
+      id: event.id,
+      title: event.title,
+      description: event.description,
+      venueName: event.venueName,
+      venueAddress: event.venueAddress,
+      startsAt: event.startsAt,
+      endsAt: event.endsAt,
+      url: typeof window !== "undefined" ? window.location.href : undefined,
+    });
+  }
+
+  async function handleCopyLink() {
+    if (typeof window === "undefined") return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setToast({
+        id: String(Date.now()),
+        message: "Event link copied",
+        kind: "success",
+      });
+    } catch {
+      setToast({
+        id: String(Date.now()),
+        message: "Unable to copy event link",
+        kind: "error",
+      });
     }
   }
 
@@ -321,12 +366,28 @@ export default function PublicEventDetailPage() {
                   )}
 
                   {regError ? <Alert kind="error">{regError}</Alert> : null}
+
+                  <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-4">
+                    <Button type="button" variant="outline" size="sm" onClick={handleAddToCalendar}>
+                      <CalendarPlus
+                        className="h-4 w-4 shrink-0"
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                      />
+                      <span>Add to Calendar</span>
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={handleCopyLink}>
+                      <Copy className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                      <span>Copy link</span>
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             </div>
           </div>
         )}
       </main>
+      <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }
