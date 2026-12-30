@@ -64,6 +64,28 @@ export interface OwnerTicket {
   };
 }
 
+export interface RevokeTicketResult {
+  ticket: {
+    id: string;
+    registrationId: string;
+    status: TicketStatus;
+    issuedAt: string;
+    expiresAt: string | null;
+  };
+}
+
+export interface CancelRegistrationResult {
+  registration: {
+    id: string;
+    eventId: string;
+    status: RegistrationStatus;
+  };
+  ticket: {
+    id: string;
+    status: TicketStatus;
+  } | null;
+}
+
 export interface CheckInTicketInput {
   token: string;
   scannerDeviceId?: string;
@@ -170,6 +192,22 @@ export function listRecentCheckIns(
         limit: params.limit ?? 25,
       },
       signal,
+    }
+  );
+}
+
+export function revokeTicket(ticketId: string) {
+  return request<RevokeTicketResult>(`/api/v1/tickets/${encodeURIComponent(ticketId)}/revoke`, {
+    method: "POST",
+    body: {},
+  });
+}
+
+export function cancelRegistration(registrationId: string) {
+  return request<CancelRegistrationResult>(
+    `/api/v1/registrations/${encodeURIComponent(registrationId)}`,
+    {
+      method: "DELETE",
     }
   );
 }
