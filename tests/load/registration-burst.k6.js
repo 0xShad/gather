@@ -38,7 +38,7 @@ export const options = {
   },
 };
 
-export default function () {
+export default function registrationBurstScenario() {
   const headers = {
     "Content-Type": "application/json",
   };
