@@ -32,7 +32,6 @@ function unwrapUser(res: UserProfile | { user: UserProfile }): UserProfile {
 export function getProfile(signal?: AbortSignal): Promise<UserProfile> {
   return request<UserProfile | { user: UserProfile }>("/api/v1/me", {
     signal,
-    cache: "no-store",
   }).then(unwrapUser);
 }
 

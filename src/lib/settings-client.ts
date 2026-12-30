@@ -1,4 +1,5 @@
 import { ApiError, request, type Organization, type Page } from "@/lib/api-client";
+import { invalidateAllEventAndOrgCaches } from "@/lib/client-cache";
 
 export interface UpdateOrganizationInput {
   name?: string;
@@ -100,6 +101,7 @@ export async function uploadEventCover(
   } | null;
 
   if (env && env.ok === true && env.data) {
+    invalidateAllEventAndOrgCaches();
     return env.data;
   }
 
@@ -114,6 +116,7 @@ export async function uploadEventCover(
   }
 
   if (res.ok && env?.data) {
+    invalidateAllEventAndOrgCaches();
     return env.data;
   }
 
