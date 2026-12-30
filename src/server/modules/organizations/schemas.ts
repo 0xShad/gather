@@ -26,10 +26,12 @@ export const updateOrganizationSchema = z
     message: "At least one field (name or description) must be provided.",
   });
 
-export const listMembersQuerySchema = z.object({
+export const paginationQuerySchema = z.object({
   cursor: z.string().uuid("Invalid cursor.").optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
+
+export const listMembersQuerySchema = paginationQuerySchema;
 
 export const inviteMemberSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),

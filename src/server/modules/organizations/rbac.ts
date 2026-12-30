@@ -1,6 +1,14 @@
-import type { InvitationRole, OrganizationMemberStatus, OrganizationRole } from "@prisma/client";
+import type {
+  InvitationRole,
+  OrganizationMemberStatus,
+  OrganizationRole,
+  Prisma,
+} from "@prisma/client";
 import { prisma } from "@/server/db/prisma";
 import { BadRequestError, ForbiddenError, NotFoundError } from "./errors";
+
+type OrgDbClient =
+  Pick<typeof prisma, "organizationMember"> | Pick<Prisma.TransactionClient, "organizationMember">;
 
 export interface OrgMembershipContext {
   organizationId: string;
@@ -16,9 +24,10 @@ export interface OrgMembershipContext {
 export async function requireOrgMembership(
   userId: string,
   organizationId: string,
-  allowedRoles?: readonly OrganizationRole[]
+  allowedRoles?: readonly OrganizationRole[],
+  db: OrgDbClient = prisma
 ): Promise<OrgMembershipContext> {
-  const membership = await prisma.organizationMember.findUnique({
+  const membership = await db.organizationMember.findUnique({
     where: {
       organizationId_userId: {
         organizationId,
