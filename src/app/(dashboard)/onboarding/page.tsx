@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
+import { toast } from "sonner";
 import { ApiError, createOrganization } from "@/lib/api-client";
 import { MODAL_SPRING, REDUCED_FADE } from "@/lib/motion";
 import {
@@ -74,9 +75,12 @@ export default function OnboardingPage() {
         description: description.trim() || undefined,
       });
       setActionState("success");
+      toast.success(`Workspace "${org.name}" created.`);
       router.replace(`/orgs/${org.id}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not create organization.");
+      const message = err instanceof ApiError ? err.message : "Could not create organization.";
+      setError(message);
+      toast.error(message);
       setActionState("error");
     }
   }

@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, MediaImage, OpenNewWindow, Upload } from "iconoir-react";
+import { toast } from "sonner";
 import { EventForm } from "@/components/events/event-form";
 import { EventStatusBadge, EventVisibilityBadge } from "@/components/events/event-status-badge";
 import { Alert } from "@/components/ui/alert";
@@ -18,7 +19,6 @@ import {
 } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
 import {
   cancelEvent,
   getEvent,
@@ -43,7 +43,6 @@ export default function EditOrgEventPage() {
   const [publishing, setPublishing] = React.useState(false);
   const [cancelOpen, setCancelOpen] = React.useState(false);
   const [cancelling, setCancelling] = React.useState(false);
-  const [toast, setToast] = React.useState<ToastMessage | null>(null);
   const [coverUploading, setCoverUploading] = React.useState(false);
   const [coverError, setCoverError] = React.useState<string | null>(null);
   const [coverResult, setCoverResult] = React.useState<UploadEventCoverResult | null>(null);
@@ -72,9 +71,15 @@ export default function EditOrgEventPage() {
   async function handleUpdate(input: CreateEventInput) {
     setNotice(null);
     setActionError(null);
-    const updated = await updateEvent(eventId, input);
-    setEvent(updated);
-    setNotice("Event details saved.");
+    try {
+      const updated = await updateEvent(eventId, input);
+      setEvent(updated);
+      setNotice("Event details saved.");
+      toast.success("Event details saved.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save event details.");
+      throw err;
+    }
   }
 
   async function handlePublish() {
@@ -85,8 +90,11 @@ export default function EditOrgEventPage() {
       const updated = await publishEvent(eventId);
       setEvent(updated);
       setNotice("Event published and now live.");
+      toast.success("Event published and now live.");
     } catch (err) {
-      setActionError((err as Error).message || "Failed to publish event");
+      const message = (err as Error).message || "Failed to publish event";
+      setActionError(message);
+      toast.error(message);
     } finally {
       setPublishing(false);
     }
@@ -101,8 +109,11 @@ export default function EditOrgEventPage() {
       setEvent(updated);
       setCancelOpen(false);
       setNotice("Event has been cancelled.");
+      toast.success("Event has been cancelled.");
     } catch (err) {
-      setActionError((err as Error).message || "Failed to cancel event");
+      const message = (err as Error).message || "Failed to cancel event";
+      setActionError(message);
+      toast.error(message);
     } finally {
       setCancelling(false);
     }
@@ -113,12 +124,16 @@ export default function EditOrgEventPage() {
     setCoverError(null);
 
     if (!ALLOWED_COVER_TYPES.has(file.type)) {
-      setCoverError("Unsupported file type. Please choose a PNG, JPEG, or WebP image.");
+      const message = "Unsupported file type. Please choose a PNG, JPEG, or WebP image.";
+      setCoverError(message);
+      toast.error(message);
       return;
     }
 
     if (file.size > MAX_COVER_BYTES) {
-      setCoverError("Cover image must be 5 MB or smaller.");
+      const message = "Cover image must be 5 MB or smaller.";
+      setCoverError(message);
+      toast.error(message);
       return;
     }
 
@@ -126,13 +141,11 @@ export default function EditOrgEventPage() {
     try {
       const uploaded = await uploadEventCover(eventId, file);
       setCoverResult(uploaded);
-      setToast({
-        id: String(Date.now()),
-        message: "Cover image uploaded",
-        kind: "success",
-      });
+      toast.success("Cover image uploaded.");
     } catch (err) {
-      setCoverError((err as Error).message || "Failed to upload cover image.");
+      const message = (err as Error).message || "Failed to upload cover image.";
+      setCoverError(message);
+      toast.error(message);
     } finally {
       setCoverUploading(false);
       if (fileInputRef.current) {
@@ -323,8 +336,6 @@ export default function EditOrgEventPage() {
           </Button>
         </div>
       </Dialog>
-
-      <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

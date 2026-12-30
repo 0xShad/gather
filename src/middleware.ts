@@ -6,6 +6,11 @@ const SESSION_COOKIE_NAMES = [
 ] as const;
 
 const PROTECTED_PREFIXES = ["/orgs", "/onboarding", "/me"] as const;
+export const AUTH_GUEST_ONLY_PATHS = ["/", "/login", "/signup"] as const;
+
+export function isGuestOnlyPath(pathname: string): boolean {
+  return (AUTH_GUEST_ONLY_PATHS as readonly string[]).includes(pathname);
+}
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(
@@ -29,12 +34,17 @@ export function hasSessionCookie(request: NextRequest): boolean {
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const authenticated = hasSessionCookie(request);
+
+  if (authenticated && isGuestOnlyPath(pathname)) {
+    return NextResponse.redirect(new URL("/orgs", request.url));
+  }
 
   if (!isProtectedPath(pathname)) {
     return NextResponse.next();
   }
 
-  if (hasSessionCookie(request)) {
+  if (authenticated) {
     return NextResponse.next();
   }
 
@@ -46,5 +56,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/orgs/:path*", "/onboarding/:path*", "/me/:path*"],
+  matcher: ["/", "/login", "/signup", "/orgs/:path*", "/onboarding/:path*", "/me/:path*"],
 };

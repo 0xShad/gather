@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "iconoir-react";
+import { toast } from "sonner";
 import { EventForm } from "@/components/events/event-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createEvent, type CreateEventInput } from "@/lib/events-client";
@@ -13,8 +14,14 @@ export default function NewOrgEventPage() {
   const router = useRouter();
 
   async function handleCreate(input: CreateEventInput) {
-    const created = await createEvent(orgId, input);
-    router.push(`/orgs/${orgId}/events/${created.id}/edit`);
+    try {
+      const created = await createEvent(orgId, input);
+      toast.success("Draft event created.");
+      router.push(`/orgs/${orgId}/events/${created.id}/edit`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not create event.");
+      throw err;
+    }
   }
 
   return (

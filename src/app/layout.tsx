@@ -4,6 +4,7 @@ import { MotionConfig } from "motion/react";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { SoundProvider } from "@/components/sound/sound-provider";
 import { PressFeedbackProvider } from "@/components/ui/press-feedback-provider";
+import { SonnerToaster } from "@/components/ui/sonner-toaster";
 import "./globals.css";
 
 const inter = Inter({
@@ -48,6 +49,7 @@ export default function RootLayout({
           <ThemeProvider>
             <SoundProvider>
               <PressFeedbackProvider />
+              <SonnerToaster />
               {children}
             </SoundProvider>
           </ThemeProvider>

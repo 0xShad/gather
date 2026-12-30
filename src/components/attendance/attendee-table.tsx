@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { WarningTriangle } from "iconoir-react";
+import { toast } from "sonner";
 import { Badge, type SemanticStatus } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -67,9 +68,12 @@ export function AttendeeTable({
     setRevokeError(null);
     try {
       await onRevokeTicket(revokeTarget.ticket.id);
+      toast.success("Ticket revoked.");
       setRevokeTarget(null);
     } catch (err) {
-      setRevokeError(err instanceof Error ? err.message : "Failed to revoke ticket.");
+      const message = err instanceof Error ? err.message : "Failed to revoke ticket.";
+      setRevokeError(message);
+      toast.error(message);
     } finally {
       setRevoking(false);
     }
