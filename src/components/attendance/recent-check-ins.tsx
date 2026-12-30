@@ -82,9 +82,11 @@ export function RecentCheckIns({
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">
-                    {item.attendeeName || item.attendeeEmail}
+                    {item.attendee.name || "Unnamed attendee"}
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">{item.attendeeEmail}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {item.checkedInBy?.name ? `Scanned by ${item.checkedInBy.name}` : "Checked in"}
+                  </p>
                 </div>
                 <div className="shrink-0 text-xs text-muted-foreground">
                   <TimezoneDate iso={item.checkedInAt} />

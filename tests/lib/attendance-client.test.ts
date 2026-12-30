@@ -33,11 +33,13 @@ describe("attendance-client", () => {
       requestId: "r1",
       data: {
         eventId: "ev1",
-        capacity: 100,
-        registeredCount: 40,
+        totalRegistrations: 40,
+        canceledRegistrations: 2,
         checkedInCount: 20,
-        remainingSlots: 60,
+        capacity: 100,
+        remainingCapacity: 60,
         attendanceRate: 50,
+        recentCheckIns: [],
       },
     });
 
@@ -71,7 +73,20 @@ describe("attendance-client", () => {
     const fn = mockFetch(200, {
       ok: true,
       requestId: "r3",
-      data: { items: [{ id: "ci1", attendeeEmail: "a@example.com" }], nextCursor: null },
+      data: {
+        items: [
+          {
+            id: "ci1",
+            ticketId: "t1",
+            eventId: "ev1",
+            checkedInAt: "2026-01-01T00:00:00.000Z",
+            scannerDeviceId: null,
+            checkedInBy: { id: "u2", name: "Staff" },
+            attendee: { id: "u1", name: "Alice" },
+          },
+        ],
+        nextCursor: null,
+      },
     });
 
     const page = await listRecentCheckIns("ev1", { limit: 10 });

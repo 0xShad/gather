@@ -41,8 +41,8 @@ export function MetricsCards({ summary, loading = false, error = null }: Metrics
   if (!summary) return null;
 
   const capacityUsedPct =
-    summary.capacity > 0
-      ? Math.min(100, Math.round((summary.registeredCount / summary.capacity) * 100))
+    summary.capacity !== null && summary.capacity > 0
+      ? Math.min(100, Math.round((summary.totalRegistrations / summary.capacity) * 100))
       : 0;
 
   const attendancePct = Math.round(summary.attendanceRate);
@@ -54,8 +54,12 @@ export function MetricsCards({ summary, loading = false, error = null }: Metrics
           <CardTitle className="text-sm font-medium text-muted-foreground">Registrations</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold tracking-tight">{summary.registeredCount}</div>
-          <p className="mt-1 text-xs text-muted-foreground">of {summary.capacity} total capacity</p>
+          <div className="text-2xl font-bold tracking-tight">{summary.totalRegistrations}</div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {summary.capacity !== null
+              ? `of ${summary.capacity} total capacity`
+              : "Unlimited capacity"}
+          </p>
         </CardContent>
       </Card>
 
@@ -66,8 +70,8 @@ export function MetricsCards({ summary, loading = false, error = null }: Metrics
         <CardContent>
           <div className="text-2xl font-bold tracking-tight">{summary.checkedInCount}</div>
           <p className="mt-1 text-xs text-muted-foreground">
-            {summary.registeredCount > 0
-              ? `${summary.registeredCount - summary.checkedInCount} pending arrival`
+            {summary.totalRegistrations > 0
+              ? `${Math.max(0, summary.totalRegistrations - summary.checkedInCount)} pending arrival`
               : "No registrations yet"}
           </p>
         </CardContent>
@@ -92,23 +96,34 @@ export function MetricsCards({ summary, loading = false, error = null }: Metrics
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-baseline justify-between">
-            <span className="text-2xl font-bold tracking-tight">{summary.remainingSlots}</span>
-            <span className="text-xs text-muted-foreground">{capacityUsedPct}% full</span>
-          </div>
-          <div
-            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary"
-            role="progressbar"
-            aria-valuenow={capacityUsedPct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Event capacity used"
-          >
-            <div
-              className="h-full bg-primary transition-all duration-300"
-              style={{ width: `${capacityUsedPct}%` }}
-            />
-          </div>
+          {summary.remainingCapacity !== null ? (
+            <>
+              <div className="flex items-baseline justify-between">
+                <span className="text-2xl font-bold tracking-tight">
+                  {summary.remainingCapacity}
+                </span>
+                <span className="text-xs text-muted-foreground">{capacityUsedPct}% full</span>
+              </div>
+              <div
+                className="mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary"
+                role="progressbar"
+                aria-valuenow={capacityUsedPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Event capacity used"
+              >
+                <div
+                  className="h-full bg-primary transition-all duration-300"
+                  style={{ width: `${capacityUsedPct}%` }}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-2xl font-bold tracking-tight">Unlimited</div>
+              <p className="mt-1 text-xs text-muted-foreground">No capacity limit set</p>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>

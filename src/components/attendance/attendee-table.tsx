@@ -139,21 +139,23 @@ export function AttendeeTable({
                   {items.map((attendee) => (
                     <tr key={attendee.registrationId} className="hover:bg-muted/40">
                       <td className="py-3 pr-4">
-                        <div className="font-medium">{attendee.name || "Unnamed attendee"}</div>
-                        <div className="text-xs text-muted-foreground">{attendee.email}</div>
+                        <div className="font-medium">
+                          {attendee.attendee.name || "Unnamed attendee"}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {attendee.attendee.email}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <Badge tone={statusBadgeTone(attendee.status)}>{attendee.status}</Badge>
                       </td>
                       <td className="px-4 py-3">
-                        {attendee.checkedIn ? (
+                        {attendee.checkIn ? (
                           <div className="space-y-0.5">
                             <Badge tone="emerald">Checked In</Badge>
-                            {attendee.checkedInAt && (
-                              <div className="text-xs text-muted-foreground">
-                                <TimezoneDate iso={attendee.checkedInAt} />
-                              </div>
-                            )}
+                            <div className="text-xs text-muted-foreground">
+                              <TimezoneDate iso={attendee.checkIn.checkedInAt} />
+                            </div>
                           </div>
                         ) : (
                           <Badge tone="slate">Pending</Badge>
@@ -177,14 +179,18 @@ export function AttendeeTable({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate font-medium">{attendee.name || "Unnamed attendee"}</p>
-                      <p className="truncate text-xs text-muted-foreground">{attendee.email}</p>
+                      <p className="truncate font-medium">
+                        {attendee.attendee.name || "Unnamed attendee"}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {attendee.attendee.email}
+                      </p>
                     </div>
                     <Badge tone={statusBadgeTone(attendee.status)}>{attendee.status}</Badge>
                   </div>
                   <div className="mt-2.5 flex items-center justify-between text-xs text-muted-foreground">
                     <span>
-                      {attendee.checkedIn ? (
+                      {attendee.checkIn ? (
                         <Badge tone="emerald">Checked In</Badge>
                       ) : (
                         <Badge tone="slate">Pending</Badge>

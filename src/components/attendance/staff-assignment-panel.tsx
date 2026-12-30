@@ -129,15 +129,17 @@ export function StaffAssignmentPanel({
                 className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{member.name || member.email}</p>
-                  <p className="truncate text-xs text-muted-foreground">{member.email}</p>
+                  <p className="truncate text-sm font-medium">
+                    {member.user.name || member.user.email}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{member.user.email}</p>
                 </div>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => setPendingRemove(member)}
-                  aria-label={`Remove ${member.name || member.email} from check-in staff`}
+                  aria-label={`Remove ${member.user.name || member.user.email} from check-in staff`}
                   className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -155,7 +157,7 @@ export function StaffAssignmentPanel({
           title="Remove check-in staff"
           description={
             pendingRemove
-              ? `Remove ${pendingRemove.name || pendingRemove.email} from check-in staff for this event?`
+              ? `Remove ${pendingRemove.user.name || pendingRemove.user.email} from check-in staff for this event?`
               : undefined
           }
         >

@@ -4,23 +4,37 @@ export type RegistrationStatus = "REGISTERED" | "CANCELLED" | "WAITLISTED";
 
 export interface EventAnalyticsSummary {
   eventId: string;
-  capacity: number;
-  registeredCount: number;
+  totalRegistrations: number;
+  canceledRegistrations: number;
   checkedInCount: number;
-  remainingSlots: number;
+  capacity: number | null;
+  remainingCapacity: number | null;
   attendanceRate: number;
+  recentCheckIns: Array<{
+    id: string;
+    attendeeName: string;
+    checkedInAt: string;
+  }>;
 }
 
 export interface EventAttendeeItem {
   registrationId: string;
-  userId: string;
-  name: string | null;
-  email: string;
   status: RegistrationStatus;
   registeredAt: string;
-  ticketId: string | null;
-  checkedIn: boolean;
-  checkedInAt: string | null;
+  attendee: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  ticket: {
+    id: string;
+    status: string;
+  } | null;
+  checkIn: {
+    id: string;
+    checkedInAt: string;
+    scannerDeviceId: string | null;
+  } | null;
 }
 
 export interface ListEventAttendeesQuery {
@@ -34,13 +48,17 @@ export interface ListEventAttendeesQuery {
 export interface RecentCheckInItem {
   id: string;
   ticketId: string;
-  registrationId: string;
-  attendeeUserId: string;
-  attendeeName: string | null;
-  attendeeEmail: string;
+  eventId: string;
   checkedInAt: string;
-  checkedInByUserId?: string | null;
-  checkedInByName?: string | null;
+  scannerDeviceId: string | null;
+  checkedInBy: {
+    id: string;
+    name: string;
+  };
+  attendee: {
+    id: string;
+    name: string;
+  };
 }
 
 export interface ListRecentCheckInsQuery {
@@ -57,9 +75,14 @@ export interface EventStaffMember {
   id: string;
   eventId: string;
   userId: string;
-  name: string | null;
-  email: string;
-  assignedAt: string;
+  assignedById: string;
+  createdAt: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    image: string | null;
+  };
 }
 
 export function getEventAnalyticsSummary(eventId: string, signal?: AbortSignal) {
