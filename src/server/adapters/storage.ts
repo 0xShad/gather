@@ -141,7 +141,7 @@ export class LocalFilesystemStorageProvider implements StorageProvider {
 
   constructor(options?: LocalFilesystemStorageOptions) {
     this.baseDir = path.resolve(options?.baseDir ?? path.join(process.cwd(), ".local-storage"));
-    this.publicBaseUrl = (options?.publicBaseUrl ?? "/.local-storage").replace(/\/+$/, "");
+    this.publicBaseUrl = (options?.publicBaseUrl ?? "/api/v1/storage").replace(/\/+$/, "");
   }
 
   private resolveSafePath(sanitizedKey: string): string {
