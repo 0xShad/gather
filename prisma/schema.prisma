@@ -1,0 +1,12 @@
+// Gather — Prisma Schema (Neon PostgreSQL)
+// Phase 0 foundation. Domain and Better Auth models will be added in Phase 1.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
