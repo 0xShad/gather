@@ -137,7 +137,7 @@ export function MockupShowcase() {
           <NavArrowLeft className="h-5 w-5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
         </button>
 
-        <div className="w-full overflow-hidden">
+        <div className="w-full overflow-x-clip">
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div
               key={activeGroup}
@@ -156,7 +156,7 @@ export function MockupShowcase() {
                 className={
                   isPhoneSlide
                     ? "mx-auto grid max-w-3xl items-center gap-8 sm:grid-cols-2 sm:gap-12"
-                    : "grid items-center gap-6 md:grid-cols-2 md:gap-8"
+                    : "grid items-center gap-4 md:grid-cols-2 md:gap-2 lg:gap-4"
                 }
               >
                 {currentSlide.items.map((item) => (
@@ -165,7 +165,9 @@ export function MockupShowcase() {
                     whileHover={prefersReducedMotion ? undefined : { y: -6, scale: 1.015 }}
                     transition={prefersReducedMotion ? REDUCED_FADE : CARD_SPRING}
                     className={`flex w-full items-center justify-center ${
-                      isPhoneSlide ? "h-[340px] sm:h-[460px]" : "aspect-[4/3]"
+                      isPhoneSlide
+                        ? "h-[340px] sm:h-[460px]"
+                        : "h-[300px] sm:h-[440px] lg:h-[540px] xl:h-[600px]"
                     } ${item.offsetClass ?? ""}`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -176,7 +178,7 @@ export function MockupShowcase() {
                       className={
                         isPhoneSlide
                           ? "h-full w-auto max-w-full object-contain drop-shadow-[0_26px_38px_rgba(15,23,42,0.22)] select-none dark:drop-shadow-[0_30px_46px_rgba(0,0,0,0.72)]"
-                          : "h-full w-full object-contain drop-shadow-[0_26px_38px_rgba(15,23,42,0.18)] select-none dark:drop-shadow-[0_30px_46px_rgba(0,0,0,0.72)]"
+                          : "h-full w-full scale-[1.16] object-contain drop-shadow-[0_26px_38px_rgba(15,23,42,0.18)] select-none sm:scale-[1.2] dark:drop-shadow-[0_30px_46px_rgba(0,0,0,0.72)]"
                       }
                     />
                   </motion.div>
