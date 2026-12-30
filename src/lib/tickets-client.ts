@@ -151,13 +151,10 @@ export async function getRegistrationTicket(
 }
 
 export function checkInTicket(eventId: string, input: CheckInTicketInput) {
-  return request<CheckInTicketResult>(
-    `/api/v1/events/${encodeURIComponent(eventId)}/check-ins`,
-    {
-      method: "POST",
-      body: input,
-    }
-  );
+  return request<CheckInTicketResult>(`/api/v1/events/${encodeURIComponent(eventId)}/check-ins`, {
+    method: "POST",
+    body: input,
+  });
 }
 
 export function listRecentCheckIns(

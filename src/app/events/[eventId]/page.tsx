@@ -74,7 +74,9 @@ export default function PublicEventDetailPage() {
               registeredCount:
                 prev.registeredCount !== undefined ? prev.registeredCount + 1 : undefined,
               remainingSlots:
-                prev.remainingSlots !== undefined ? Math.max(0, prev.remainingSlots - 1) : undefined,
+                prev.remainingSlots !== undefined
+                  ? Math.max(0, prev.remainingSlots - 1)
+                  : undefined,
             }
           : prev
       );

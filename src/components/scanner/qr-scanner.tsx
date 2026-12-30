@@ -281,9 +281,7 @@ export function QrScanner({ eventId }: QrScannerProps) {
         err instanceof Error && err.message
           ? err.message
           : "Camera permission denied or no camera available on this device.";
-      setCameraError(
-        `${message} You can still check in attendees below using manual token entry.`
-      );
+      setCameraError(`${message} You can still check in attendees below using manual token entry.`);
     } finally {
       setCameraStarting(false);
     }
@@ -469,12 +467,7 @@ export function QrScanner({ eventId }: QrScannerProps) {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-3">
           <CardTitle className="text-lg">Recent Scans</CardTitle>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => loadRecent()}
-            disabled={recentLoading}
-          >
+          <Button variant="ghost" size="sm" onClick={() => loadRecent()} disabled={recentLoading}>
             <RefreshCw
               className={cn("h-4 w-4", recentLoading && "animate-spin")}
               aria-hidden="true"
