@@ -3,14 +3,22 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, OpenNewWindow } from "iconoir-react";
+import { ArrowLeft, MediaImage, OpenNewWindow, Upload } from "iconoir-react";
 import { EventForm } from "@/components/events/event-form";
 import { EventStatusBadge, EventVisibilityBadge } from "@/components/events/event-status-badge";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardCallout,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FloatingToast, type ToastMessage } from "@/components/ui/toast";
 import {
   cancelEvent,
   getEvent,
@@ -19,6 +27,11 @@ import {
   type CreateEventInput,
   type EventItem,
 } from "@/lib/events-client";
+import { uploadEventCover, type UploadEventCoverResult } from "@/lib/settings-client";
+import { cn } from "@/lib/utils";
+
+const ALLOWED_COVER_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
 export default function EditOrgEventPage() {
   const { orgId, eventId } = useParams<{ orgId: string; eventId: string }>();
@@ -30,6 +43,12 @@ export default function EditOrgEventPage() {
   const [publishing, setPublishing] = React.useState(false);
   const [cancelOpen, setCancelOpen] = React.useState(false);
   const [cancelling, setCancelling] = React.useState(false);
+  const [toast, setToast] = React.useState<ToastMessage | null>(null);
+  const [coverUploading, setCoverUploading] = React.useState(false);
+  const [coverError, setCoverError] = React.useState<string | null>(null);
+  const [coverResult, setCoverResult] = React.useState<UploadEventCoverResult | null>(null);
+  const [dragActive, setDragActive] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     const ctrl = new AbortController();
@@ -86,6 +105,39 @@ export default function EditOrgEventPage() {
       setActionError((err as Error).message || "Failed to cancel event");
     } finally {
       setCancelling(false);
+    }
+  }
+
+  async function handleCoverFile(file: File | undefined) {
+    if (!file || !event || event.status === "CANCELED") return;
+    setCoverError(null);
+
+    if (!ALLOWED_COVER_TYPES.has(file.type)) {
+      setCoverError("Unsupported file type. Please choose a PNG, JPEG, or WebP image.");
+      return;
+    }
+
+    if (file.size > MAX_COVER_BYTES) {
+      setCoverError("Cover image must be 5 MB or smaller.");
+      return;
+    }
+
+    setCoverUploading(true);
+    try {
+      const uploaded = await uploadEventCover(eventId, file);
+      setCoverResult(uploaded);
+      setToast({
+        id: String(Date.now()),
+        message: "Cover image uploaded",
+        kind: "success",
+      });
+    } catch (err) {
+      setCoverError((err as Error).message || "Failed to upload cover image.");
+    } finally {
+      setCoverUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     }
   }
 
@@ -154,19 +206,106 @@ export default function EditOrgEventPage() {
       ) : error || !event ? (
         <Alert kind="error">{error ?? "Event not found"}</Alert>
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Event details</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <EventForm
-              initial={event}
-              submitLabel="Save Changes"
-              onSubmit={handleUpdate}
-              disabled={event.status === "CANCELED"}
-            />
-          </CardContent>
-        </Card>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Event cover image</CardTitle>
+              <CardDescription>
+                Upload a PNG, JPEG, or WebP banner image (max 5 MB) for your event.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {coverError ? <Alert kind="error">{coverError}</Alert> : null}
+
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (!coverUploading && event.status !== "CANCELED") setDragActive(true);
+                }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragActive(false);
+                  if (!coverUploading && event.status !== "CANCELED") {
+                    void handleCoverFile(e.dataTransfer.files?.[0]);
+                  }
+                }}
+                className={cn(
+                  "flex flex-col items-center justify-center rounded-[18px] border border-dashed px-6 py-8 text-center transition-colors",
+                  dragActive
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]/40"
+                    : "border-[var(--border-strong)] bg-[var(--surface-subtle)]",
+                  event.status === "CANCELED" ? "opacity-60" : ""
+                )}
+              >
+                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--surface-elevated)] text-[var(--ink-muted)]">
+                  <MediaImage className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+                </div>
+                <p className="text-sm font-semibold text-[var(--ink-primary)]">
+                  Drag and drop your cover image here
+                </p>
+                <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                  PNG, JPEG, or WebP up to 5 MB
+                </p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={coverUploading || event.status === "CANCELED"}
+                  onChange={(e) => void handleCoverFile(e.target.files?.[0])}
+                  className="sr-only"
+                  aria-label="Choose event cover image"
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  loading={coverUploading}
+                  disabled={event.status === "CANCELED"}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="mt-4"
+                >
+                  <Upload className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                  <span>{coverUploading ? "Uploading..." : "Choose image"}</span>
+                </Button>
+              </div>
+
+              {coverResult ? (
+                <CardCallout className="border border-[var(--border-hairline)] space-y-3">
+                  <div className="overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={coverResult.url}
+                      alt={`${event.title} cover preview`}
+                      className="max-h-56 w-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-[11px] font-semibold tracking-[0.06em] text-[var(--ink-muted)] uppercase">
+                      Uploaded URL
+                    </p>
+                    <p className="truncate font-mono text-xs text-[var(--ink-primary)]">
+                      {coverResult.url}
+                    </p>
+                  </div>
+                </CardCallout>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Event details</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <EventForm
+                initial={event}
+                submitLabel="Save Changes"
+                onSubmit={handleUpdate}
+                disabled={event.status === "CANCELED"}
+              />
+            </CardContent>
+          </Card>
+        </div>
       )}
 
       <Dialog
@@ -184,6 +323,8 @@ export default function EditOrgEventPage() {
           </Button>
         </div>
       </Dialog>
+
+      <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }
