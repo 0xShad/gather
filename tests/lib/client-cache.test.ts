@@ -8,6 +8,8 @@ import {
   invalidateAllEventAndOrgCaches,
   invalidateCacheByPrefix,
   isCacheableGetPath,
+  peekCache,
+  subscribeCache,
 } from "@/lib/client-cache";
 
 describe("client-cache", () => {
@@ -20,6 +22,7 @@ describe("client-cache", () => {
   it("allows safe read endpoints and strictly rejects sensitive paths", () => {
     expect(isCacheableGetPath("/api/v1/organizations")).toBe(true);
     expect(isCacheableGetPath("/api/v1/organizations/org-1")).toBe(true);
+    expect(isCacheableGetPath("/api/v1/organizations/org-1/analytics")).toBe(true);
     expect(isCacheableGetPath("/api/v1/organizations/org-1/events?status=PUBLISHED")).toBe(true);
     expect(isCacheableGetPath("/api/v1/organizations/org-1/members?limit=25")).toBe(true);
     expect(isCacheableGetPath("/api/v1/public/events?upcomingOnly=true&limit=6")).toBe(true);
@@ -171,5 +174,88 @@ describe("client-cache", () => {
     // signOut clears the entire cache
     await signOut();
     expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("supports synchronous peekCache with fresh, stale, expired, and excluded path checks", async () => {
+    const store = createClientCacheStore();
+    let now = 10_000;
+    const fetcher = vi.fn().mockResolvedValue({ totals: { publishedEvents: 3 } });
+
+    expect(peekCache("/api/v1/organizations/org-1/analytics", store, () => now)).toBeNull();
+
+    await cachedFetch("/api/v1/organizations/org-1/analytics", fetcher, {
+      store,
+      now: () => now,
+    });
+
+    // Within 15s fresh TTL
+    now += 10_000;
+    expect(peekCache("/api/v1/organizations/org-1/analytics", store, () => now)).toEqual({
+      data: { totals: { publishedEvents: 3 } },
+      isStale: false,
+    });
+
+    // Past 15s fresh TTL, within 60s stale TTL
+    now += 10_000;
+    expect(peekCache("/api/v1/organizations/org-1/analytics", store, () => now)).toEqual({
+      data: { totals: { publishedEvents: 3 } },
+      isStale: true,
+    });
+
+    // Past 60s stale TTL
+    now += 50_000;
+    expect(peekCache("/api/v1/organizations/org-1/analytics", store, () => now)).toBeNull();
+
+    // Excluded /ticket path is never returned by peekCache
+    store.entries.set("/api/v1/registrations/123/ticket", {
+      data: { qrToken: "secret" },
+      expiresAt: now + 60_000,
+      staleUntil: now + 120_000,
+    });
+    expect(peekCache("/api/v1/registrations/123/ticket", store, () => now)).toBeNull();
+  });
+
+  it("notifies subscribeCache listeners on background SWR revalidation and supports unsubscribe", async () => {
+    const store = createClientCacheStore();
+    let now = 1_000;
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce({ version: 1 })
+      .mockResolvedValueOnce({ version: 2 })
+      .mockResolvedValueOnce({ version: 3 });
+
+    const received: Array<{ version: number }> = [];
+    const unsub = subscribeCache<{ version: number }>(
+      "/api/v1/organizations/org-1/analytics",
+      (data) => received.push(data),
+      store
+    );
+
+    await cachedFetch("/api/v1/organizations/org-1/analytics", fetcher, {
+      store,
+      now: () => now,
+    });
+    expect(received).toEqual([{ version: 1 }]);
+
+    // Trigger stale-while-revalidate background refresh (past 15s fresh TTL, within 60s stale)
+    now += 20_000;
+    const stale = await cachedFetch("/api/v1/organizations/org-1/analytics", fetcher, {
+      store,
+      now: () => now,
+    });
+    expect(stale).toEqual({ version: 1 });
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(received).toEqual([{ version: 1 }, { version: 2 }]);
+
+    // Unsubscribe stops further notifications
+    unsub();
+    now += 70_000;
+    await cachedFetch("/api/v1/organizations/org-1/analytics", fetcher, {
+      store,
+      now: () => now,
+    });
+    expect(received).toEqual([{ version: 1 }, { version: 2 }]);
   });
 });
