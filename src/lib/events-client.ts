@@ -17,6 +17,7 @@ export interface EventItem {
   description: string | null;
   venueName: string | null;
   venueAddress: string | null;
+  coverImageUrl?: string | null;
   startsAt: string;
   endsAt: string;
   registrationOpensAt: string | null;

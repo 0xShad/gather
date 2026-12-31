@@ -158,6 +158,11 @@ export default function OrganizerEventDashboardPage() {
   const [exporting, setExporting] = React.useState(false);
   const [toast, setToast] = React.useState<ToastMessage | null>(null);
   const [exportError, setExportError] = React.useState<string | null>(null);
+  const [coverImgError, setCoverImgError] = React.useState(false);
+
+  React.useEffect(() => {
+    setCoverImgError(false);
+  }, [event?.coverImageUrl]);
 
   const fetchSummaryAndRecent = React.useCallback(
     async (isBackground = false) => {
@@ -509,16 +514,31 @@ export default function OrganizerEventDashboardPage() {
             <Alert kind="error">{eventError}</Alert>
           ) : event ? (
             <>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-3xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[38px]">
-                  {event.title}
-                </h1>
-                <EventStatusBadge status={event.status} />
+              <div className="flex items-start gap-3.5">
+                {event.coverImageUrl && !coverImgError ? (
+                  <div className="h-16 w-28 shrink-0 overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={event.coverImageUrl}
+                      alt={`${event.title} cover`}
+                      onError={() => setCoverImgError(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                ) : null}
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="text-3xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[38px]">
+                      {event.title}
+                    </h1>
+                    <EventStatusBadge status={event.status} />
+                  </div>
+                  <p className="text-sm text-[var(--ink-muted)]">
+                    <TimezoneDate iso={event.startsAt} />
+                    {event.venueName ? ` · ${event.venueName}` : ""}
+                  </p>
+                </div>
               </div>
-              <p className="text-sm text-[var(--ink-muted)]">
-                <TimezoneDate iso={event.startsAt} />
-                {event.venueName ? ` · ${event.venueName}` : ""}
-              </p>
             </>
           ) : null}
         </div>

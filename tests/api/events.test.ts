@@ -61,6 +61,7 @@ const sampleEventDto: eventsService.EventDto = {
   description: "Launch meetup",
   venueName: "Main Hall",
   venueAddress: "123 Market St",
+  coverImageUrl: null,
   startsAt: new Date("2027-06-01T10:00:00.000Z"),
   endsAt: new Date("2027-06-01T12:00:00.000Z"),
   registrationOpensAt: null,

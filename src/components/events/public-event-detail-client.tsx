@@ -52,6 +52,11 @@ export function PublicEventDetailClient({
   const [guestModalOpen, setGuestModalOpen] = React.useState(false);
   const [alreadyRegistered, setAlreadyRegistered] = React.useState(false);
   const [regError, setRegError] = React.useState<string | null>(null);
+  const [coverError, setCoverError] = React.useState(false);
+
+  React.useEffect(() => {
+    setCoverError(false);
+  }, [event?.coverImageUrl]);
 
   React.useEffect(() => {
     const ctrl = new AbortController();
@@ -234,224 +239,262 @@ export function PublicEventDetailClient({
         ) : error || !event ? (
           <Alert kind="error">{error ?? "Event not found"}</Alert>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-3">
-            <div className="space-y-6 lg:col-span-2">
-              <div>
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <EventStatusBadge status={event.status} />
-                  {event.organization?.name ? (
-                    <span className="text-xs font-semibold text-[var(--accent-ink)]">
-                      Hosted by {event.organization.name}
-                    </span>
-                  ) : null}
+          <>
+            {event.coverImageUrl && !coverError ? (
+              <div className="mb-6 overflow-hidden rounded-[22px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={event.coverImageUrl}
+                  alt={`${event.title} cover banner`}
+                  onError={() => setCoverError(true)}
+                  className="max-h-80 w-full object-cover"
+                />
+              </div>
+            ) : null}
+            <div className="grid gap-6 lg:grid-cols-3">
+              <div className="space-y-6 lg:col-span-2">
+                <div>
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <EventStatusBadge status={event.status} />
+                    {event.organization?.name ? (
+                      <span className="text-xs font-semibold text-[var(--accent-ink)]">
+                        Hosted by {event.organization.name}
+                      </span>
+                    ) : null}
+                  </div>
+                  <h1 className="text-3xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[38px]">
+                    {event.title}
+                  </h1>
                 </div>
-                <h1 className="text-3xl font-bold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[38px]">
-                  {event.title}
-                </h1>
+
+                {isCancelled ? (
+                  <Alert kind="error">This event has been cancelled. Registration is closed.</Alert>
+                ) : null}
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>About this event</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {event.description ? (
+                      <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--ink-secondary)]">
+                        {event.description}
+                      </p>
+                    ) : (
+                      <p className="text-sm text-[var(--ink-muted)]">No description provided.</p>
+                    )}
+                  </CardContent>
+                </Card>
               </div>
 
-              {isCancelled ? (
-                <Alert kind="error">This event has been cancelled. Registration is closed.</Alert>
-              ) : null}
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>About this event</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {event.description ? (
-                    <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--ink-secondary)]">
-                      {event.description}
-                    </p>
-                  ) : (
-                    <p className="text-sm text-[var(--ink-muted)]">No description provided.</p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="space-y-4">
-              <Card>
-                <CardContent className="space-y-4 pt-6">
-                  <div className="space-y-3.5 text-sm text-[var(--ink-secondary)]">
-                    <div className="flex items-start gap-2.5">
-                      <Calendar
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
-                        strokeWidth={1.8}
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <p className="text-xs font-semibold text-[var(--ink-primary)]">Starts</p>
-                        <TimezoneDate
-                          iso={event.startsAt}
-                          className="text-xs text-[var(--ink-muted)]"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-2.5">
-                      <Clock
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
-                        strokeWidth={1.8}
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <p className="text-xs font-semibold text-[var(--ink-primary)]">Ends</p>
-                        <TimezoneDate
-                          iso={event.endsAt}
-                          className="text-xs text-[var(--ink-muted)]"
-                        />
-                      </div>
-                    </div>
-
-                    {event.venueName || event.venueAddress ? (
+              <div className="space-y-4">
+                <Card>
+                  <CardContent className="space-y-4 pt-6">
+                    <div className="space-y-3.5 text-sm text-[var(--ink-secondary)]">
                       <div className="flex items-start gap-2.5">
-                        <MapPin
+                        <Calendar
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <p className="text-xs font-semibold text-[var(--ink-primary)]">Starts</p>
+                          <TimezoneDate
+                            iso={event.startsAt}
+                            className="text-xs text-[var(--ink-muted)]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-2.5">
+                        <Clock
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <p className="text-xs font-semibold text-[var(--ink-primary)]">Ends</p>
+                          <TimezoneDate
+                            iso={event.endsAt}
+                            className="text-xs text-[var(--ink-muted)]"
+                          />
+                        </div>
+                      </div>
+
+                      {event.venueName || event.venueAddress ? (
+                        <div className="flex items-start gap-2.5">
+                          <MapPin
+                            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                          />
+                          <div>
+                            <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                              {event.venueName ?? "Venue"}
+                            </p>
+                            {event.venueAddress ? (
+                              <p className="text-xs text-[var(--ink-muted)]">
+                                {event.venueAddress}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+                      ) : null}
+
+                      <div className="flex items-start gap-2.5">
+                        <Group
                           className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
                           strokeWidth={1.8}
                           aria-hidden="true"
                         />
                         <div>
                           <p className="text-xs font-semibold text-[var(--ink-primary)]">
-                            {event.venueName ?? "Venue"}
+                            Capacity
                           </p>
-                          {event.venueAddress ? (
-                            <p className="text-xs text-[var(--ink-muted)]">{event.venueAddress}</p>
-                          ) : null}
+                          <p className="font-mono text-xs text-[var(--ink-muted)] tabular-nums">
+                            {remaining} / {event.capacity} spots remaining
+                          </p>
                         </div>
                       </div>
-                    ) : null}
 
-                    <div className="flex items-start gap-2.5">
-                      <Group
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
-                        strokeWidth={1.8}
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <p className="text-xs font-semibold text-[var(--ink-primary)]">Capacity</p>
-                        <p className="font-mono text-xs text-[var(--ink-muted)] tabular-nums">
-                          {remaining} / {event.capacity} spots remaining
-                        </p>
-                      </div>
+                      {event.registrationOpensAt || event.registrationClosesAt ? (
+                        <div className="border-t border-[var(--border-hairline)] pt-3 text-xs text-[var(--ink-muted)]">
+                          <p className="font-semibold text-[var(--ink-secondary)]">
+                            Registration window
+                          </p>
+                          {event.registrationOpensAt ? (
+                            <p className="mt-1">
+                              Opens: <TimezoneDate iso={event.registrationOpensAt} />
+                            </p>
+                          ) : null}
+                          {event.registrationClosesAt ? (
+                            <p className="mt-0.5">
+                              Closes: <TimezoneDate iso={event.registrationClosesAt} />
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </div>
 
-                    {event.registrationOpensAt || event.registrationClosesAt ? (
-                      <div className="border-t border-[var(--border-hairline)] pt-3 text-xs text-[var(--ink-muted)]">
-                        <p className="font-semibold text-[var(--ink-secondary)]">
-                          Registration window
-                        </p>
-                        {event.registrationOpensAt ? (
-                          <p className="mt-1">
-                            Opens: <TimezoneDate iso={event.registrationOpensAt} />
-                          </p>
-                        ) : null}
-                        {event.registrationClosesAt ? (
-                          <p className="mt-0.5">
-                            Closes: <TimezoneDate iso={event.registrationClosesAt} />
+                    {regResult ? (
+                      <div className="space-y-3">
+                        <Alert kind="success" title="You're registered!">
+                          Your QR ticket has been issued.
+                        </Alert>
+                        <Link
+                          href={`/me/registrations/${regResult.registration.id}/ticket`}
+                          className={buttonClasses("primary", "md", "w-full")}
+                        >
+                          <QrCode
+                            className="h-4 w-4 shrink-0"
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                          />
+                          <span>View QR Ticket</span>
+                          <ArrowRight
+                            className="h-4 w-4 shrink-0"
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      </div>
+                    ) : guestRegResult ? (
+                      <div className="space-y-3">
+                        <Alert kind="success" title="You're registered!">
+                          Your instant QR pass has been issued.
+                        </Alert>
+                        <Button
+                          type="button"
+                          className="w-full"
+                          onClick={() => setGuestModalOpen(true)}
+                        >
+                          <QrCode
+                            className="h-4 w-4 shrink-0"
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                          />
+                          <span>View QR Pass</span>
+                        </Button>
+                      </div>
+                    ) : alreadyRegistered ? (
+                      <div className="space-y-3">
+                        <Alert kind="info" title="Already registered">
+                          You already have a registration for this event.
+                        </Alert>
+                        <Link
+                          href="/me/registrations"
+                          className={buttonClasses("outline", "md", "w-full")}
+                        >
+                          <QrCode
+                            className="h-4 w-4 shrink-0"
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                          />
+                          <span>View My Registrations</span>
+                        </Link>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <Button
+                          className="w-full"
+                          loading={submitting}
+                          disabled={!canRegister}
+                          onClick={handleRegister}
+                        >
+                          <QrCode
+                            className="h-4 w-4 shrink-0"
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {isCancelled
+                              ? "Event Cancelled"
+                              : isFull
+                                ? "Sold Out"
+                                : isAuthenticated
+                                  ? "Register for Event"
+                                  : "Join Event"}
+                          </span>
+                        </Button>
+                        {isAuthenticated === false && canRegister ? (
+                          <p className="text-center text-xs text-[var(--ink-muted)]">
+                            <Link
+                              href={`/login?next=${encodeURIComponent(`/events/${event.id}`)}`}
+                              className="font-medium text-[var(--accent-ink)] hover:underline"
+                            >
+                              Sign in to register with your account
+                            </Link>
                           </p>
                         ) : null}
                       </div>
-                    ) : null}
-                  </div>
+                    )}
 
-                  {regResult ? (
-                    <div className="space-y-3">
-                      <Alert kind="success" title="You're registered!">
-                        Your QR ticket has been issued.
-                      </Alert>
-                      <Link
-                        href={`/me/registrations/${regResult.registration.id}/ticket`}
-                        className={buttonClasses("primary", "md", "w-full")}
+                    {regError ? <Alert kind="error">{regError}</Alert> : null}
+
+                    <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-4">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleAddToCalendar}
                       >
-                        <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                        <span>View QR Ticket</span>
-                        <ArrowRight
+                        <CalendarPlus
                           className="h-4 w-4 shrink-0"
                           strokeWidth={1.8}
                           aria-hidden="true"
                         />
-                      </Link>
-                    </div>
-                  ) : guestRegResult ? (
-                    <div className="space-y-3">
-                      <Alert kind="success" title="You're registered!">
-                        Your instant QR pass has been issued.
-                      </Alert>
-                      <Button
-                        type="button"
-                        className="w-full"
-                        onClick={() => setGuestModalOpen(true)}
-                      >
-                        <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                        <span>View QR Pass</span>
+                        <span>Add to Calendar</span>
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" onClick={handleCopyLink}>
+                        <Copy className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                        <span>Copy link</span>
                       </Button>
                     </div>
-                  ) : alreadyRegistered ? (
-                    <div className="space-y-3">
-                      <Alert kind="info" title="Already registered">
-                        You already have a registration for this event.
-                      </Alert>
-                      <Link
-                        href="/me/registrations"
-                        className={buttonClasses("outline", "md", "w-full")}
-                      >
-                        <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                        <span>View My Registrations</span>
-                      </Link>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <Button
-                        className="w-full"
-                        loading={submitting}
-                        disabled={!canRegister}
-                        onClick={handleRegister}
-                      >
-                        <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                        <span>
-                          {isCancelled
-                            ? "Event Cancelled"
-                            : isFull
-                              ? "Sold Out"
-                              : isAuthenticated
-                                ? "Register for Event"
-                                : "Join Event"}
-                        </span>
-                      </Button>
-                      {isAuthenticated === false && canRegister ? (
-                        <p className="text-center text-xs text-[var(--ink-muted)]">
-                          <Link
-                            href={`/login?next=${encodeURIComponent(`/events/${event.id}`)}`}
-                            className="font-medium text-[var(--accent-ink)] hover:underline"
-                          >
-                            Sign in to register with your account
-                          </Link>
-                        </p>
-                      ) : null}
-                    </div>
-                  )}
-
-                  {regError ? <Alert kind="error">{regError}</Alert> : null}
-
-                  <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-4">
-                    <Button type="button" variant="outline" size="sm" onClick={handleAddToCalendar}>
-                      <CalendarPlus
-                        className="h-4 w-4 shrink-0"
-                        strokeWidth={1.8}
-                        aria-hidden="true"
-                      />
-                      <span>Add to Calendar</span>
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" onClick={handleCopyLink}>
-                      <Copy className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                      <span>Copy link</span>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              </div>
             </div>
-          </div>
+          </>
         )}
       </main>
 

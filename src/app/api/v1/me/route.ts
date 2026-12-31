@@ -1,5 +1,6 @@
 import { requireAuth, UnauthorizedError } from "@/server/modules/auth/session";
 import {
+  getUserProfile,
   ProfileNotFoundError,
   ProfileValidationError,
   updateUserProfile,
@@ -11,23 +12,30 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     const { user } = await requireAuth(request);
+    const profile = await getUserProfile(user.id);
     return okResponse(
       {
         user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          image: user.image,
-          emailVerified: user.emailVerified,
-          createdAt: user.createdAt,
+          id: profile.id,
+          email: profile.email,
+          name: profile.name,
+          image: profile.image,
+          emailVerified: profile.emailVerified,
+          createdAt: profile.createdAt,
         },
       },
-      { request }
+      { request, headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       return errorResponse("UNAUTHORIZED", error.message, {
         status: 401,
+        request,
+      });
+    }
+    if (error instanceof ProfileNotFoundError) {
+      return errorResponse("NOT_FOUND", error.message, {
+        status: 404,
         request,
       });
     }

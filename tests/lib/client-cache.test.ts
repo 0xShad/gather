@@ -9,6 +9,7 @@ import {
   invalidateCacheByPrefix,
   isCacheableGetPath,
   peekCache,
+  setCacheValue,
   subscribeCache,
 } from "@/lib/client-cache";
 
@@ -257,5 +258,27 @@ describe("client-cache", () => {
       now: () => now,
     });
     expect(received).toEqual([{ version: 1 }, { version: 2 }]);
+  });
+
+  it("setCacheValue writes a fresh entry and immediately notifies subscribeCache listeners", () => {
+    const store = createClientCacheStore();
+    const received: Array<{ user: { id: string; image: string | null } }> = [];
+
+    const unsub = subscribeCache<{ user: { id: string; image: string | null } }>(
+      "/api/v1/me",
+      (data) => received.push(data),
+      store
+    );
+
+    const payload = { user: { id: "u-1", image: "/api/v1/storage/avatars/u-1/a.png" } };
+    setCacheValue("/api/v1/me", payload, store);
+
+    expect(received).toEqual([payload]);
+    expect(peekCache("/api/v1/me", store)).toEqual({
+      data: payload,
+      isStale: false,
+    });
+
+    unsub();
   });
 });

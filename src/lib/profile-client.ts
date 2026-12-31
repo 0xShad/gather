@@ -1,5 +1,5 @@
 import { ApiError, request } from "@/lib/api-client";
-import { invalidateCacheByPrefix } from "@/lib/client-cache";
+import { setCacheValue } from "@/lib/client-cache";
 
 export const ALLOWED_AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export type AllowedAvatarType = (typeof ALLOWED_AVATAR_TYPES)[number];
@@ -35,11 +35,14 @@ export function getProfile(signal?: AbortSignal): Promise<UserProfile> {
   }).then(unwrapUser);
 }
 
-export function updateProfile(input: UpdateProfileInput): Promise<UserProfile> {
-  return request<UserProfile | { user: UserProfile }>("/api/v1/me", {
+export async function updateProfile(input: UpdateProfileInput): Promise<UserProfile> {
+  const res = await request<UserProfile | { user: UserProfile }>("/api/v1/me", {
     method: "PATCH",
     body: input,
-  }).then(unwrapUser);
+  });
+  const updated = unwrapUser(res);
+  setCacheValue("/api/v1/me", { user: updated });
+  return updated;
 }
 
 export async function uploadAvatar(file: File): Promise<UploadAvatarResult> {
@@ -78,7 +81,7 @@ export async function uploadAvatar(file: File): Promise<UploadAvatarResult> {
   } | null;
 
   if (env && env.ok === true && env.data) {
-    invalidateCacheByPrefix("/api/v1/me");
+    setCacheValue("/api/v1/me", { user: env.data.user });
     return env.data;
   }
   if (env && env.ok === false && env.error) {
@@ -91,8 +94,9 @@ export async function uploadAvatar(file: File): Promise<UploadAvatarResult> {
     });
   }
   if (res.ok && env && "url" in env) {
-    invalidateCacheByPrefix("/api/v1/me");
-    return env as unknown as UploadAvatarResult;
+    const result = env as unknown as UploadAvatarResult;
+    setCacheValue("/api/v1/me", { user: result.user });
+    return result;
   }
 
   throw new ApiError({

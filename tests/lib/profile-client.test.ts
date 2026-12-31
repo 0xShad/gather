@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api-client";
+import { clearClientCache, subscribeCache } from "@/lib/client-cache";
 import {
   ALLOWED_AVATAR_TYPES,
   MAX_AVATAR_BYTES,
@@ -21,7 +22,10 @@ function mockFetch(status: number, body: unknown) {
   return fn;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  clearClientCache();
+  vi.unstubAllGlobals();
+});
 
 const SAMPLE_PROFILE = {
   id: "user-1",
@@ -52,7 +56,7 @@ describe("profile-client", () => {
     expect(fn.mock.calls[0]![1].credentials).toBe("include");
   });
 
-  it("updateProfile sends PATCH /api/v1/me and unwraps user", async () => {
+  it("updateProfile sends PATCH /api/v1/me, unwraps user, and notifies /api/v1/me subscribers", async () => {
     const updated = { ...SAMPLE_PROFILE, name: "Ada Byron" };
     const fn = mockFetch(200, {
       ok: true,
@@ -60,14 +64,20 @@ describe("profile-client", () => {
       data: { user: updated },
     });
 
+    const listener = vi.fn();
+    const unsub = subscribeCache("/api/v1/me", listener);
+
     const profile = await updateProfile({ name: "Ada Byron" });
+    unsub();
+
     expect(profile).toEqual(updated);
+    expect(listener).toHaveBeenCalledWith({ user: updated });
     expect(fn.mock.calls[0]![0]).toBe("/api/v1/me");
     expect(fn.mock.calls[0]![1].method).toBe("PATCH");
     expect(fn.mock.calls[0]![1].body).toBe(JSON.stringify({ name: "Ada Byron" }));
   });
 
-  it("uploadAvatar posts FormData with credentials: include and returns result", async () => {
+  it("uploadAvatar posts FormData with credentials: include and notifies /api/v1/me subscribers", async () => {
     const updated = {
       ...SAMPLE_PROFILE,
       image: "/api/v1/storage/avatars/user-1/avatar.png",
@@ -82,12 +92,17 @@ describe("profile-client", () => {
       },
     });
 
+    const listener = vi.fn();
+    const unsub = subscribeCache("/api/v1/me", listener);
+
     const file = new File(["png-bytes"], "avatar.png", { type: "image/png" });
     const result = await uploadAvatar(file);
+    unsub();
 
     expect(result.url).toBe("/api/v1/storage/avatars/user-1/avatar.png");
     expect(result.key).toBe("avatars/user-1/avatar.png");
     expect(result.user).toEqual(updated);
+    expect(listener).toHaveBeenCalledWith({ user: updated });
     expect(fn.mock.calls[0]![0]).toBe("/api/v1/me/avatar");
     expect(fn.mock.calls[0]![1].method).toBe("POST");
     expect(fn.mock.calls[0]![1].credentials).toBe("include");

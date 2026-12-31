@@ -24,6 +24,7 @@ vi.mock("@/server/db/prisma", () => ({
     },
     event: {
       findUnique: vi.fn(),
+      update: vi.fn(),
     },
   },
 }));
@@ -284,6 +285,10 @@ describe("Audit Logs & Event Cover API", () => {
           role: "ORGANIZER",
           status: "ACTIVE",
         } as never);
+        vi.mocked(prisma.event.update).mockResolvedValueOnce({
+          id: EVENT_ID,
+          coverImageUrl: `/api/v1/storage/events/${EVENT_ID}/cover-1.${ext}`,
+        } as never);
 
         putObjectMock.mockImplementationOnce(
           async (input: { key: string; contentType: string }) => ({
@@ -305,6 +310,10 @@ describe("Audit Logs & Event Cover API", () => {
         expect(body.data.key).toMatch(new RegExp(`^events/${EVENT_ID}/cover-\\d+\\.${ext}$`));
         expect(body.data.url).toBe(`/api/v1/storage/${body.data.key}`);
         expect(putObjectMock).toHaveBeenCalledTimes(1);
+        expect(prisma.event.update).toHaveBeenCalledWith({
+          where: { id: EVENT_ID },
+          data: { coverImageUrl: body.data.url },
+        });
         expect(prisma.auditLog.create).toHaveBeenCalledWith(
           expect.objectContaining({
             data: expect.objectContaining({

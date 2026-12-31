@@ -163,6 +163,36 @@ export function peekCache<T>(
   };
 }
 
+function notifySubscribers<T>(key: string, data: T, store: ClientCacheStore): void {
+  const subs = store.listeners.get(key);
+  if (!subs) return;
+  for (const cb of subs) {
+    try {
+      cb(data);
+    } catch {
+      // Isolate subscriber errors from cache population.
+    }
+  }
+}
+
+export function setCacheValue<T>(
+  key: string,
+  data: T,
+  store: ClientCacheStore = defaultStore
+): void {
+  const usingExplicitStore = store !== defaultStore;
+  if (usingExplicitStore || isClientCacheEnabled()) {
+    const ttl = getCacheTtlForPath(key) ?? { freshMs: 15_000, staleMs: 60_000 };
+    const ts = Date.now();
+    store.entries.set(key, {
+      data,
+      expiresAt: ts + ttl.freshMs,
+      staleUntil: ts + ttl.staleMs,
+    });
+  }
+  notifySubscribers(key, data, store);
+}
+
 export function subscribeCache<T>(
   key: string,
   cb: (data: T) => void,
@@ -239,16 +269,7 @@ function startRevalidation<T>(
         expiresAt: ts + ttl.freshMs,
         staleUntil: ts + ttl.staleMs,
       });
-      const subs = store.listeners.get(key);
-      if (subs) {
-        for (const cb of subs) {
-          try {
-            cb(data);
-          } catch {
-            // Isolate subscriber errors from cache population.
-          }
-        }
-      }
+      notifySubscribers(key, data, store);
       return data;
     })
     .finally(() => {
