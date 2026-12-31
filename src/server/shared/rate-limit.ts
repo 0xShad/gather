@@ -1,3 +1,4 @@
+import { isRedisConfigured, UpstashRateLimitStore } from "@/server/adapters/redis";
 import { errorResponse } from "./http";
 
 export interface RateLimitConsumeResult {
@@ -96,9 +97,24 @@ export class InMemoryRateLimitStore implements RateLimitStore {
 }
 
 export const defaultRateLimitStore = new InMemoryRateLimitStore();
+let upstashRateLimitStore: UpstashRateLimitStore | null = null;
+
+export function getDefaultRateLimitStore(): RateLimitStore {
+  if (isRedisConfigured()) {
+    if (!upstashRateLimitStore) {
+      upstashRateLimitStore = new UpstashRateLimitStore({
+        fallbackStore: defaultRateLimitStore,
+      });
+    }
+    return upstashRateLimitStore;
+  }
+
+  return defaultRateLimitStore;
+}
 
 export function resetRateLimitStore(): void {
   defaultRateLimitStore.clear();
+  upstashRateLimitStore = null;
 }
 
 export function getClientIdentifier(request: Request): string {
@@ -141,7 +157,7 @@ export async function checkRateLimit(
   request: Request,
   policyName: RateLimitPolicyName,
   scopeKey?: string,
-  store: RateLimitStore = defaultRateLimitStore
+  store: RateLimitStore = getDefaultRateLimitStore()
 ): Promise<RateLimitCheckResult> {
   const policy = RATE_LIMIT_POLICIES[policyName];
 

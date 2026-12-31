@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isRedisConfigured, UpstashRealtimeBroadcaster } from "@/server/adapters/redis";
 import { prisma } from "@/server/db/prisma";
 import { requireOrgMembership } from "@/server/modules/organizations/rbac";
 import { NotFoundError } from "@/server/modules/organizations/errors";
@@ -66,10 +67,18 @@ export class InMemoryRealtimeBroadcaster implements RealtimeBroadcaster {
   }
 }
 
-const defaultBroadcaster = new InMemoryRealtimeBroadcaster();
+const inMemoryBroadcaster = new InMemoryRealtimeBroadcaster();
+let upstashBroadcaster: UpstashRealtimeBroadcaster | null = null;
 
 export function getRealtimeBroadcaster(): RealtimeBroadcaster {
-  return defaultBroadcaster;
+  if (isRedisConfigured()) {
+    if (!upstashBroadcaster) {
+      upstashBroadcaster = new UpstashRealtimeBroadcaster();
+    }
+    return upstashBroadcaster;
+  }
+
+  return inMemoryBroadcaster;
 }
 
 /**
@@ -134,7 +143,7 @@ export async function createEventAttendanceStream(
     heartbeatIntervalMs = 25_000,
     snapshotIntervalMs = 15_000,
     maxDurationMs = 50_000,
-    broadcaster = defaultBroadcaster,
+    broadcaster = getRealtimeBroadcaster(),
   } = options;
 
   if (!uuidSchema.safeParse(eventId).success) {
