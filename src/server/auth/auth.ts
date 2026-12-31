@@ -1,5 +1,7 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { emailOTP } from "better-auth/plugins";
+import { sendEmailVerificationOtp } from "@/server/adapters/email";
 import { prisma } from "@/server/db/prisma";
 import { getEnv } from "@/server/env";
 
@@ -36,7 +38,19 @@ function createAuthInstance() {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
+      requireEmailVerification: true,
     },
+    plugins: [
+      emailOTP({
+        otpLength: 6,
+        expiresIn: 600,
+        sendVerificationOnSignUp: true,
+        overrideDefaultEmailVerification: true,
+        async sendVerificationOTP({ email, otp, type }) {
+          await sendEmailVerificationOtp({ to: email, otp, type });
+        },
+      }),
+    ],
     session: {
       cookieCache: {
         enabled: true,
