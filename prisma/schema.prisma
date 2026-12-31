@@ -199,6 +199,7 @@ model Event {
   description          String
   venueName            String          @map("venue_name")
   venueAddress         String?         @map("venue_address")
+  coverImageUrl        String?         @map("cover_image_url")
   startsAt             DateTime        @map("starts_at") @db.Timestamptz
   endsAt               DateTime        @map("ends_at") @db.Timestamptz
   registrationOpensAt  DateTime?       @map("registration_opens_at") @db.Timestamptz

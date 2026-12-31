@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { peekCache, subscribeCache } from "@/lib/client-cache";
+import { peekCache, setCacheValue, subscribeCache } from "@/lib/client-cache";
 import {
   cancelEvent,
   getEvent,
@@ -57,8 +57,15 @@ export default function EditOrgEventPage() {
   const [coverUploading, setCoverUploading] = React.useState(false);
   const [coverError, setCoverError] = React.useState<string | null>(null);
   const [coverResult, setCoverResult] = React.useState<UploadEventCoverResult | null>(null);
+  const [coverImgError, setCoverImgError] = React.useState(false);
   const [dragActive, setDragActive] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const currentCoverUrl = coverResult?.url ?? event?.coverImageUrl ?? null;
+
+  React.useEffect(() => {
+    setCoverImgError(false);
+  }, [currentCoverUrl]);
 
   React.useEffect(() => {
     const cached = peekCache<EventItem | { event: EventItem }>(eventKey);
@@ -168,6 +175,10 @@ export default function EditOrgEventPage() {
     try {
       const uploaded = await uploadEventCover(eventId, file);
       setCoverResult(uploaded);
+      setCoverImgError(false);
+      const updatedEvent: EventItem = { ...event, coverImageUrl: uploaded.url };
+      setEvent(updatedEvent);
+      setCacheValue(eventKey, { event: updatedEvent });
       toast.success("Cover image uploaded.");
     } catch (err) {
       const message = (err as Error).message || "Failed to upload cover image.";
@@ -309,22 +320,23 @@ export default function EditOrgEventPage() {
                 </Button>
               </div>
 
-              {coverResult ? (
+              {currentCoverUrl && !coverImgError ? (
                 <CardCallout className="border border-[var(--border-hairline)] space-y-3">
                   <div className="overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={coverResult.url}
+                      src={currentCoverUrl}
                       alt={`${event.title} cover preview`}
+                      onError={() => setCoverImgError(true)}
                       className="max-h-56 w-full object-cover"
                     />
                   </div>
                   <div className="min-w-0 space-y-1">
                     <p className="text-[11px] font-semibold tracking-[0.06em] text-[var(--ink-muted)] uppercase">
-                      Uploaded URL
+                      Cover Image URL
                     </p>
                     <p className="truncate font-mono text-xs text-[var(--ink-primary)]">
-                      {coverResult.url}
+                      {currentCoverUrl}
                     </p>
                   </div>
                 </CardCallout>

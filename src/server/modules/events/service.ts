@@ -30,6 +30,7 @@ const eventSelect = {
   description: true,
   venueName: true,
   venueAddress: true,
+  coverImageUrl: true,
   startsAt: true,
   endsAt: true,
   registrationOpensAt: true,
@@ -68,6 +69,7 @@ export interface EventDto {
   description: string;
   venueName: string;
   venueAddress: string | null;
+  coverImageUrl: string | null;
   startsAt: Date;
   endsAt: Date;
   registrationOpensAt: Date | null;
@@ -100,6 +102,7 @@ function toEventDto(record: EventRecord): EventDto {
     description: record.description,
     venueName: record.venueName,
     venueAddress: record.venueAddress,
+    coverImageUrl: record.coverImageUrl,
     startsAt: record.startsAt,
     endsAt: record.endsAt,
     registrationOpensAt: record.registrationOpensAt,

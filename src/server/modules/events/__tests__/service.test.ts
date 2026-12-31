@@ -62,6 +62,7 @@ function makeEventRecord(overrides: Record<string, unknown> = {}) {
     description: "Launch meetup",
     venueName: "Main Hall",
     venueAddress: "123 Market St",
+    coverImageUrl: null,
     startsAt,
     endsAt,
     registrationOpensAt: null,
@@ -416,11 +417,18 @@ describe("events service", () => {
 
     it("lists only PUBLIC + PUBLISHED events and supports upcomingOnly", async () => {
       vi.mocked(prisma.event.findMany).mockResolvedValueOnce([
-        makeEventRecord({ status: "PUBLISHED", visibility: "PUBLIC" }),
+        makeEventRecord({
+          status: "PUBLISHED",
+          visibility: "PUBLIC",
+          coverImageUrl: "/api/v1/storage/events/22222222-2222-4222-8222-222222222222/cover.png",
+        }),
       ] as never);
 
       const result = await listPublicEvents({ upcomingOnly: "true" as never, limit: 10 });
       expect(result.items).toHaveLength(1);
+      expect(result.items[0]?.coverImageUrl).toBe(
+        "/api/v1/storage/events/22222222-2222-4222-8222-222222222222/cover.png"
+      );
       expect(result.nextCursor).toBeNull();
       expect(prisma.event.findMany).toHaveBeenCalledWith(
         expect.objectContaining({

@@ -117,6 +117,11 @@ export async function uploadEventCoverImage(
     throw error;
   }
 
+  await prisma.event.update({
+    where: { id: event.id },
+    data: { coverImageUrl: uploaded.url },
+  });
+
   await safeRecordAuditLog({
     organizationId: event.organizationId,
     eventId: event.id,
