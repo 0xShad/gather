@@ -209,6 +209,12 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 }
 
 // ---- Auth (Better Auth, /api/auth/*) ----
+export interface VerifyEmailOtpResult {
+  status?: boolean;
+  token?: string | null;
+  user?: User | null;
+}
+
 export const signUpEmail = async (input: { name: string; email: string; password: string }) => {
   clearClientCache();
   clearSessionHints();
@@ -219,6 +225,19 @@ export const signInEmail = async (input: { email: string; password: string }) =>
   clearSessionHints();
   return request<unknown>("/api/auth/sign-in/email", { method: "POST", body: input });
 };
+export const verifyEmailOtp = async (email: string, otp: string) => {
+  clearClientCache();
+  clearSessionHints();
+  return request<VerifyEmailOtpResult>("/api/auth/email-otp/verify-email", {
+    method: "POST",
+    body: { email, otp },
+  });
+};
+export const sendVerificationOtp = async (email: string) =>
+  request<{ success?: boolean }>("/api/auth/email-otp/send-verification-otp", {
+    method: "POST",
+    body: { email, type: "email-verification" },
+  });
 export async function signOut() {
   try {
     return await request<unknown>("/api/auth/sign-out", { method: "POST", body: {} });
