@@ -218,7 +218,7 @@ export interface VerifyEmailOtpResult {
 export const signUpEmail = async (input: { name: string; email: string; password: string }) => {
   clearClientCache();
   clearSessionHints();
-  return request<unknown>("/api/auth/sign-up/email", { method: "POST", body: input });
+  return request<VerifyEmailOtpResult>("/api/auth/sign-up/email", { method: "POST", body: input });
 };
 export const signInEmail = async (input: { email: string; password: string }) => {
   clearClientCache();
