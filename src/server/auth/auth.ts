@@ -28,6 +28,8 @@ function createAuthInstance() {
     )
   );
 
+  const emailVerificationEnabled = Boolean(env.RESEND_API_KEY?.trim());
+
   return betterAuth({
     database: prismaAdapter(prisma, {
       provider: "postgresql",
@@ -38,13 +40,13 @@ function createAuthInstance() {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
-      requireEmailVerification: true,
+      requireEmailVerification: emailVerificationEnabled,
     },
     plugins: [
       emailOTP({
         otpLength: 6,
         expiresIn: 600,
-        sendVerificationOnSignUp: true,
+        sendVerificationOnSignUp: emailVerificationEnabled,
         overrideDefaultEmailVerification: true,
         async sendVerificationOTP({ email, otp, type }) {
           await sendEmailVerificationOtp({ to: email, otp, type });

@@ -131,11 +131,17 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
     try {
       if (isSignup) {
-        await signUpEmail({
+        const result = await signUpEmail({
           name: (values.name ?? "").trim(),
           email: normalizedEmail,
           password: values.password,
         });
+        if (result?.token) {
+          setActionState("success");
+          toast.success("Account created. Welcome to Gather!");
+          await completeRedirect("signup");
+          return;
+        }
         setPendingEmail(normalizedEmail);
         setPendingPassword(values.password);
         setVerifyOrigin("signup");
